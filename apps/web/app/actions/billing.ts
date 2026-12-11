@@ -168,10 +168,7 @@ export async function getBillingDataAction() {
             : activePayPlanId
               ? activePayPlanId
               : isPrivileged
-                ? (String(hubProfile.subscription || "").toLowerCase().includes("enterprise") ||
-                  String(hubProfile.subscription || "").toLowerCase().includes("enterprice")
-                    ? "gap_enterprise"
-                    : "gap_core")
+                ? "gap_enterprise"
                 : "";
 
           const resolvedPlanLabelStr = isHubSubActive
@@ -179,7 +176,7 @@ export async function getBillingDataAction() {
             : activePayLabel
               ? activePayLabel
               : isPrivileged
-                ? (resolvedPlanIdStr === "gap_enterprise" ? "GAP Enterprise" : "GAP Core")
+                ? "GAP Enterprise"
                 : "";
 
           if (resolvedPlanIdStr) {
