@@ -32,6 +32,9 @@ const arrayFont = localFont({
 export const metadata: Metadata = {
   title: "GAP | VoicePilot",
   description: "Autonomous AI Voice Agents & Telephony Platform",
+  verification: {
+    google: "CYgJs_5hd_s30Tytwu5gl_qKfXHENkclgWMSNF8KVSw",
+  },
   icons: {
     icon: [
       { url: "/icon.png", type: "image/png" },
