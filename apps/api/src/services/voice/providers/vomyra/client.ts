@@ -1,5 +1,6 @@
 import { VoiceProvider, CreateAssistantInput, InitiateCallInput, ProviderCall } from '../../types';
 import { optionalEnv, requireEnv } from '../../../../config/env';
+import { sanitizeCallLogSummary } from '../../../../utils/redact';
 
 export class VomyraClient implements VoiceProvider {
   private apiKey: string;
@@ -10,7 +11,7 @@ export class VomyraClient implements VoiceProvider {
     this.baseUrl = optionalEnv('VOMYRA_BASE_URL', 'https://api.vomyra.com')!;
   }
 
-  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  private async request<T>(endpoint: string, options: RequestInit = {}, timeoutMs: number = 10000): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
     const headers = {
       'Content-Type': 'application/json',
@@ -19,7 +20,19 @@ export class VomyraClient implements VoiceProvider {
       ...options.headers,
     };
 
-    const response = await fetch(url, { ...options, headers });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response: Response;
+    try {
+      response = await fetch(url, { ...options, headers, signal: options.signal || controller.signal });
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        throw new Error(`Vomyra API Timeout after ${timeoutMs}ms on ${endpoint}`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
     
     if (!response.ok) {
       const errorText = await response.text();
@@ -154,7 +167,7 @@ export class VomyraClient implements VoiceProvider {
       payload.assistant_id = input.assistant_id;
     }
 
-    console.log('[VomyraClient] Sending call payload to /v1/calls:', JSON.stringify(payload));
+    console.log('[VomyraClient] Sending call payload to /v1/calls:', JSON.stringify(sanitizeCallLogSummary(payload)));
 
     const response = await this.request<any>('/v1/calls', {
       method: 'POST',

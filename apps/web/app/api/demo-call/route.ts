@@ -19,9 +19,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing required field: phone_number" }, { status: 400 });
     }
 
-    const res = await triggerOneTimeDemoCallAction({ phone_number });
+    const res = await triggerOneTimeDemoCallAction({
+      phone_number,
+      customer_name: body.customer_name || body.customerName || body.name,
+      business_name: body.business_name || body.businessName,
+      niche: body.niche || body.industry || body.useCase,
+      custom_niche: body.custom_niche || body.customNiche,
+      services: body.services,
+      goal: body.goal,
+      language: body.language,
+    });
+
     if (!res.success) {
-      return NextResponse.json(res, { status: res.needAuth ? 401 : 400 });
+      const status =
+        res.needAuth ? 401 :
+        (res as any).busy ? 429 :
+        (res as any).dbFailed ? 503 :
+        400;
+      return NextResponse.json(res, { status });
     }
 
     return NextResponse.json(res);

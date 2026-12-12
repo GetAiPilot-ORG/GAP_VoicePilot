@@ -4,12 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "dev:campaign-worker": "tsx watch src/workers/campaignWorker.ts",
-    "build": "tsc",
-    "start": "node dist/index.js",
-    "start:campaign-worker": "node dist/workers/campaignWorker.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node init && tsx watch src/index.ts",
+    "dev:campaign-worker": "node init && tsx watch src/workers/campaignWorker.ts",
+    "build": "node init && tsc",
+    "start": "node init && node dist/index.js",
+    "start:campaign-worker": "node init && node dist/workers/campaignWorker.js",
+    "test": "tsx --test src/__tests__/demoHardening.test.ts"
   },
   "keywords": [],
   "author": "",

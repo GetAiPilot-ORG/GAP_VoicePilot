@@ -12,7 +12,13 @@ import { webhookRouter, razorpayWebhookHandler } from './routes/webhooks';
 // Mount Razorpay webhook BEFORE express.json() with raw body parsing
 app.post('/api/v1/webhooks/razorpay', express.raw({ type: 'application/json' }), razorpayWebhookHandler);
 
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 
 import { callRouter } from './routes/calls';
@@ -23,6 +29,7 @@ import { paymentRouter } from './routes/payments';
 import { connectorRouter } from './routes/connectors';
 import { workflowRouter } from './routes/workflows';
 import { vomyraToolsRouter } from './routes/vomyraTools';
+import { demoContextRouter } from './routes/demoContext';
 import { oauthServerRouter, handleOAuthAuthorize, handleOAuthApprove, handleOAuthToken } from './routes/oauthServer';
 import { zapierAuthRouter } from './routes/zapierAuth';
 import { WorkflowEngine } from './services/workflows/WorkflowEngine';
@@ -45,6 +52,7 @@ app.use('/api/v1/zapier', zapierAuthRouter);
 // Public/Webhook endpoints (Webhook verification handled within router)
 app.use('/api/v1/webhooks', webhookRouter);
 app.use('/api/v1/vomyra-tools', vomyraToolsRouter);
+app.use('/api/v1/demo-context', demoContextRouter);
 
 // Protected API routes requiring Supabase Bearer token
 app.use('/api/v1/calls', authenticateToken, callRouter);

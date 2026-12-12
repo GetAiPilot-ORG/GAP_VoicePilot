@@ -3,6 +3,7 @@ import { VomyraClient } from '../services/voice/providers/vomyra/client';
 import { requireMinCredits } from '../middleware/entitlements';
 import { reserveCredits, settleCallBilling } from '../services/billing';
 import { supabaseAdmin as supabase } from '../config/supabase';
+import { sanitizeCallLogSummary } from '../utils/redact';
 
 export const callRouter = Router();
 const voiceProvider = new VomyraClient();
@@ -80,7 +81,7 @@ callRouter.post('/', requireMinCredits(1.0), async (req, res) => {
       return res.status(400).json({ success: false, error: 'Either assistant_id or assigned_number must be provided.' });
     }
 
-    console.log('[API /calls] Initiating Vomyra Call:', JSON.stringify(callInput));
+    console.log('[API /calls] Initiating Vomyra Call:', JSON.stringify(sanitizeCallLogSummary(callInput)));
 
     // Call Vomyra voice provider to initiate call
     let callResponse: any;
