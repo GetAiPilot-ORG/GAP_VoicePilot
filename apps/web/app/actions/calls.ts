@@ -1,7 +1,8 @@
 "use server";
 
 import { getCurrentWorkspace, getAdminClient } from "@/lib/workspace";
-import { vomyraRequest } from "@/lib/vomyra";
+import { vomyraRequest, VomyraTimeoutError } from "@/lib/vomyra";
+import { sanitizeCallLogSummary } from "@/lib/redact";
 
 /**
  * Fetch real call recording and full transcript from Vomyra Telephony API
@@ -137,6 +138,8 @@ export interface TriggerTestCallParams {
   from?: string;
   callChannel?: 'phone' | 'whatsapp';
   whatsappNumber?: string;
+  additionalData?: Record<string, any>;
+  isPlatformDemo?: boolean;
 }
 
 /**
@@ -211,7 +214,7 @@ export async function triggerTestCallAction(params: TriggerTestCallParams) {
         }
       };
 
-      console.log("[triggerTestCallAction:WhatsApp] Dispatching call:", JSON.stringify(waPayload));
+      console.log("[triggerTestCallAction:WhatsApp] Dispatching call:", JSON.stringify(sanitizeCallLogSummary(waPayload)));
 
       const res = await fetch(`${vomyraBaseUrl}/v1/whatsapp/calls`, {
         method: 'POST',
@@ -259,6 +262,7 @@ export async function triggerTestCallAction(params: TriggerTestCallParams) {
       // 1. Check if assistantId is already a Vomyra ObjectId (24 hex characters)
       if (/^[0-9a-fA-F]{24}$/.test(params.assistantId)) {
         realVomyraAssistantId = params.assistantId;
+        workspaceId = workspace.workspaceId || "platform_demo";
       } else if (adminClient) {
         // 2. Query Supabase for provider_resource_id
         const { data: astRecord } = await adminClient
@@ -288,13 +292,17 @@ export async function triggerTestCallAction(params: TriggerTestCallParams) {
           realVomyraAssistantId = astRecord.provider_resource_id;
         }
       }
+    } else if (params.isPlatformDemo && params.assignedNumber) {
+      workspaceId = workspace.workspaceId || "platform_demo";
     }
 
     if (!workspaceId) {
       return { success: false, error: "Could not resolve the assistant's workspace." };
     }
 
-    if (params.assignedNumber && params.assistantId && adminClient) {
+    if (params.isPlatformDemo && params.assignedNumber) {
+      verifiedAssignedNumber = params.assignedNumber.trim();
+    } else if (params.assignedNumber && params.assistantId && adminClient) {
       const { data: assignedPhone, error: assignedPhoneError } = await adminClient
         .from("phone_numbers")
         .select("phone_number")
@@ -319,13 +327,17 @@ export async function triggerTestCallAction(params: TriggerTestCallParams) {
       customer_number: targetCustomerNumber,
       customer_name: targetCustomerName,
       customer_country_code: targetCountryCode,
-      workspaceId,
-      idempotencyKey,
       additional_data: {
-        source: "GAP_VoicePilot_WebConsole",
-        dispatched_at: new Date().toISOString()
+        source: params.isPlatformDemo ? "GAP_Dynamic_Niche_Demo" : "GAP_VoicePilot_WebConsole",
+        dispatched_at: new Date().toISOString(),
+        ...(params.additionalData || {}),
       }
     };
+
+    if (!params.isPlatformDemo) {
+      payload.workspaceId = workspaceId;
+      payload.idempotencyKey = idempotencyKey;
+    }
 
     if (verifiedAssignedNumber) {
       // Vomyra accepts exactly one routing identifier. Using the assigned number
@@ -340,14 +352,15 @@ export async function triggerTestCallAction(params: TriggerTestCallParams) {
       };
     }
 
-    console.log("[triggerTestCallAction] Posting to Vomyra backend:", JSON.stringify(payload));
+    console.log("[triggerTestCallAction] Posting to Vomyra backend:", JSON.stringify(sanitizeCallLogSummary(payload)));
 
     const res = await vomyraRequest('/v1/calls', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      timeoutMs: 10000
     });
 
     const responseText = await res.text();
@@ -364,7 +377,9 @@ export async function triggerTestCallAction(params: TriggerTestCallParams) {
       errorMsg = String(errorMsg).replace(/Vomyra/gi, 'VoicePilot Engine');
       return {
         success: false,
-        error: errorMsg
+        error: errorMsg,
+        httpStatus: res.status,
+        isTimeout: false
       };
     }
 
@@ -376,12 +391,14 @@ export async function triggerTestCallAction(params: TriggerTestCallParams) {
       callId: callData?.id || idempotencyKey
     };
   } catch (err: any) {
-    console.error("Trigger test call error:", err);
+    const isTimeout = err instanceof VomyraTimeoutError || Boolean(err?.isTimeout) || err?.name === "AbortError";
+    console.error("Trigger test call error:", err?.message || "Unknown error");
     let errMsg = typeof err === "object" ? (err.message || JSON.stringify(err)) : String(err || "Failed to connect to telephony backend");
     errMsg = errMsg.replace(/Vomyra/gi, 'VoicePilot Engine');
     return {
       success: false,
-      error: errMsg
+      error: errMsg,
+      isTimeout
     };
   }
 }
@@ -390,24 +407,47 @@ export interface TriggerDemoCallParams {
   customerNumber: string;
   customerName?: string;
   useCase?: string;
+  businessName?: string;
+  niche?: string;
+  services?: string;
+  goal?: string;
+  language?: string;
   assistantId?: string;
+  assignedNumber?: string;
+  additionalData?: Record<string, any>;
 }
 
 /**
- * Trigger a public / website demo call using configured DEMO_ASSISTANT_ID env variable or prop
+ * Trigger a public / website demo call using configured DEMO_ASSISTANT_ID / DEMO_CALLER_NUMBER
  */
 export async function triggerDemoCallAction(params: TriggerDemoCallParams) {
   try {
     const configuredAssistantId =
       params.assistantId ||
-      process.env.NEXT_PUBLIC_DEMO_ASSISTANT_ID ||
       process.env.DEMO_ASSISTANT_ID ||
-      "66a87b8f9a2b1c0012345678";
+      process.env.NEXT_PUBLIC_DEMO_ASSISTANT_ID ||
+      "6b1ce41d8655ea7aa5b42e76";
+
+    const configuredCallerNumber =
+      params.assignedNumber ||
+      process.env.DEMO_CALLER_NUMBER ||
+      "8037006328";
 
     return await triggerTestCallAction({
       customerNumber: params.customerNumber,
       customerName: params.customerName || "Website Demo Visitor",
       assistantId: configuredAssistantId,
+      assignedNumber: configuredCallerNumber,
+      isPlatformDemo: true,
+      additionalData: {
+        use_case: params.useCase,
+        business_name: params.businessName,
+        niche: params.niche || params.useCase,
+        services: params.services,
+        goal: params.goal,
+        language: params.language,
+        ...(params.additionalData || {}),
+      },
     });
   } catch (err: any) {
     return {
