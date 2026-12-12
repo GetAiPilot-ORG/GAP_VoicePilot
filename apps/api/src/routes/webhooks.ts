@@ -5,129 +5,221 @@ import { VomyraNormalizer } from '../services/events/VomyraNormalizer';
 import { EventBus } from '../services/events/EventBus';
 import { supabaseAdmin as supabase } from '../config/supabase';
 import { evaluateCallLeadOutcome } from '../services/leadQualification';
+import { maskPhone } from '../utils/redact';
 
 export const webhookRouter = Router();
 
-// POST /api/v1/webhooks/vomyra - Ingest Real-time Call Events from Vomyra
-webhookRouter.post('/vomyra', async (req: Request, res: Response) => {
-  const sig = req.headers['x-vomyra-signature'] as string;
-  const secret = process.env.VOMYRA_WEBHOOK_SECRET;
+export interface VomyraWebhookDeps {
+  isDuplicate: (provider: string, key: string, event: string) => Promise<boolean>;
+  verifySignature: (rawBody: string, sig: string, secret: string) => boolean;
+  syncDemoCallLifecycle: (params: {
+    callId: string;
+    terminalStatus: 'completed' | 'failed';
+    endedReason?: string;
+  }) => Promise<void>;
+  publishEvents: (body: any) => Promise<void>;
+  env?: NodeJS.ProcessEnv;
+}
 
-  // 1. Signature Verification (Bypassed for local development if secret is missing)
-  if (secret) {
+export function resolveDemoTerminalStatus(
+  event: string,
+  payloadStatus?: string
+): 'completed' | 'failed' | null {
+  const ev = String(event || '').toLowerCase();
+  const st = String(payloadStatus || '').toLowerCase();
+
+  if (
+    ev === 'call.failed' ||
+    st === 'failed' ||
+    st === 'error' ||
+    st === 'rejected'
+  ) {
+    return 'failed';
+  }
+
+  if (
+    ev === 'call.ended' ||
+    ev === 'call.completed' ||
+    ev === 'call.no_answer' ||
+    ev === 'call.busy' ||
+    ev === 'call.canceled' ||
+    ['completed', 'ended', 'no-answer', 'busy', 'canceled', 'cancelled'].includes(st)
+  ) {
+    return 'completed';
+  }
+
+  return null;
+}
+
+async function defaultSyncDemoCallLifecycle(params: {
+  callId: string;
+  terminalStatus: 'completed' | 'failed';
+  endedReason?: string;
+}): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const { error } = await supabase
+    .from('voice_demo_calls')
+    .update({
+      status: params.terminalStatus,
+      completed_at: nowIso,
+      updated_at: nowIso,
+      notes: params.endedReason ? `ended_reason:${params.endedReason}` : undefined,
+    })
+    .eq('call_id', params.callId)
+    .in('status', ['reserved', 'queued', 'initiated', 'needs_reconciliation']);
+
+  if (error) {
+    console.warn('[Webhook] voice_demo_calls lifecycle sync warning:', error.message);
+  }
+}
+
+export function createVomyraWebhookHandler(deps?: Partial<VomyraWebhookDeps>) {
+  const verifySig = deps?.verifySignature || IdempotencyManager.verifySignature.bind(IdempotencyManager);
+  const checkDuplicate = deps?.isDuplicate || IdempotencyManager.isDuplicate.bind(IdempotencyManager);
+  const syncDemo = deps?.syncDemoCallLifecycle || defaultSyncDemoCallLifecycle;
+  const env = deps?.env || process.env;
+
+  return async (req: Request, res: Response) => {
+    const sig = req.headers['x-vomyra-signature'] as string;
+    const secret = (env.VOMYRA_WEBHOOK_SECRET || '').trim();
+
+    // 1. Fail-closed Signature Verification (never accept unsigned webhooks)
+    if (!secret) {
+      console.error('[Webhook] VOMYRA_WEBHOOK_SECRET is not configured; rejecting webhook request');
+      return res.status(503).json({ error: 'Webhook signature verification is not configured' });
+    }
+
     if (!sig) {
       console.warn('[Webhook] Missing X-Vomyra-Signature header');
       return res.status(401).json({ error: 'Missing X-Vomyra-Signature header' });
     }
-    const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
-    if (!IdempotencyManager.verifySignature(rawBody, sig, secret)) {
+
+    const rawBody =
+      typeof (req as any).rawBody === 'string'
+        ? (req as any).rawBody
+        : typeof req.body === 'string'
+        ? req.body
+        : JSON.stringify(req.body);
+
+    if (!verifySig(rawBody, sig, secret)) {
       console.warn('[Webhook] Invalid X-Vomyra-Signature received');
       return res.status(401).json({ error: 'Invalid signature' });
     }
-  } else {
-    console.warn('[Webhook] VOMYRA_WEBHOOK_SECRET is not configured. Bypassing signature verification for local testing.');
-  }
 
-  // 2. Immediate Acknowledgment within 2 seconds (non-blocking)
-  res.status(200).json({ received: true });
+    // 2. Immediate Acknowledgment within 2 seconds (non-blocking)
+    res.status(200).json({ received: true });
 
-  // 3. Asynchronous Normalization Pipeline
-  try {
-    const { event, data } = req.body;
-    if (!event || !data) return;
+    // 3. Asynchronous Normalization & Lifecycle Sync Pipeline
+    try {
+      const { event, data } = req.body || {};
+      if (!event || !data) return;
 
-    const callId = data.call_id || data.id || null;
-    const idempotencyKey = callId ? `${callId}_${event}` : `${Date.now()}_${event}`;
+      const callId = data.call_id || data.id || null;
+      const idempotencyKey = callId ? `${callId}_${event}` : `${Date.now()}_${event}`;
 
-    // Deduplication check
-    const duplicate = await IdempotencyManager.isDuplicate('vomyra', idempotencyKey, event);
-    if (duplicate) {
-      console.log(`[Vomyra Webhook] Duplicate event ignored: ${idempotencyKey}`);
-      return;
-    }
-
-    console.log(`[Vomyra Webhook] Processing event: ${event} for call ${callId || 'unknown'}`);
-
-    // Update legacy call_records table to preserve existing behavior
-    if (event === 'call.ended' || event === 'call.completed') {
-      try {
-        await supabase
-          .from('call_records')
-          .upsert({
-            provider_resource_id: callId,
-            status: data.status || 'completed',
-            ended_reason: data.ended_reason || 'normal',
-            duration_seconds: data.duration_seconds || 0,
-            cost: data.cost || 0,
-            recording_url: data.recording_url || null,
-            transcript_url: data.transcript_url || null,
-            caller_number: data.caller?.number || data.customer_number || null,
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'provider_resource_id' });
-      } catch (dbErr: any) {
-        console.warn('[Webhook] Legacy call_records update warning:', dbErr.message);
+      // Deduplication check
+      const duplicate = await checkDuplicate('vomyra', idempotencyKey, event);
+      if (duplicate) {
+        console.log(`[Vomyra Webhook] Duplicate event ignored: ${idempotencyKey}`);
+        return;
       }
 
-      // ----------------------------------------------------------------------
-      // ECOSYSTEM INTEGRATION: Update CRM directly with AI Call results
-      // ----------------------------------------------------------------------
-      const callerPhone = data.caller?.number || data.customer_number || null;
-      if (callerPhone) {
+      console.log(`[Vomyra Webhook] Processing event: ${event} for call ${callId || 'unknown'}`);
+
+      // Synchronize voice_demo_calls terminal status by unique Vomyra call_id
+      const demoTerminalStatus = resolveDemoTerminalStatus(event, data.status);
+      if (callId && demoTerminalStatus) {
+        await syncDemo({
+          callId: String(callId),
+          terminalStatus: demoTerminalStatus,
+          endedReason: data.ended_reason ? String(data.ended_reason) : undefined,
+        });
+      }
+
+      // Skip downstream side effects if custom test publishEvents stub was injected
+      if (deps?.publishEvents) {
+        await deps.publishEvents(req.body);
+        return;
+      }
+
+      // Update legacy call_records table to preserve existing behavior
+      if (event === 'call.ended' || event === 'call.completed') {
         try {
-          // Load CRM credentials dynamically (Cross-Service DB Update)
-          const path = require('path');
-          const dotenv = require('dotenv');
-          const { createClient } = require('@supabase/supabase-js');
-          
-          const crmEnvPath = path.resolve(__dirname, '../../../../../bot-dashboard/getaipilot.online/.env');
-          const crmEnv = dotenv.config({ path: crmEnvPath }).parsed;
-          
-          if (crmEnv && crmEnv.VITE_SUPABASE_URL && crmEnv.VITE_SUPABASE_ANON_KEY) {
-             const crmSupabase = createClient(crmEnv.VITE_SUPABASE_URL, crmEnv.VITE_SUPABASE_ANON_KEY);
-             
-             // Intelligently evaluate whether the call was qualified, dropped, silent, or cut
-             const evaluation = evaluateCallLeadOutcome(data);
-             console.log(`[Webhook] Evaluated call for ${callerPhone} -> Status: ${evaluation.status}, Category: ${evaluation.category}, Headline: ${evaluation.outcomeHeadline}`);
-             
-             // Clean phone for matching (+91... vs 91...)
-             const cleanPhone = callerPhone.replace('+', '');
-             
-             // Update CRM Lead Status
-             const { error: crmError } = await crmSupabase
-               .from('crm_contacts')
-               .update({ 
-                  status: evaluation.status, 
-                  notes: evaluation.notes 
-               })
-               .or(`phone.eq.${callerPhone},phone.eq.+${cleanPhone},phone.eq.${cleanPhone}`);
-               
-             if (crmError) {
-                console.error("[Webhook] Failed to update CRM Lead:", crmError);
-             } else {
-                console.log(`[Webhook] Successfully updated CRM lead for phone ${callerPhone} with status '${evaluation.status}'`);
-             }
-          } else {
-             console.error("[Webhook] CRM Env not found at", crmEnvPath);
-          }
-        } catch (ecoErr) {
-           console.error("[Webhook] Failed to notify CRM:", ecoErr);
+          await supabase
+            .from('call_records')
+            .upsert({
+              provider_resource_id: callId,
+              status: data.status || 'completed',
+              ended_reason: data.ended_reason || 'normal',
+              duration_seconds: data.duration_seconds || 0,
+              cost: data.cost || 0,
+              recording_url: data.recording_url || null,
+              transcript_url: data.transcript_url || null,
+              caller_number: data.caller?.number || data.customer_number || null,
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'provider_resource_id' });
+        } catch (dbErr: any) {
+          console.warn('[Webhook] Legacy call_records update warning:', dbErr.message);
         }
+
+        // ----------------------------------------------------------------------
+        // ECOSYSTEM INTEGRATION: Update CRM directly with AI Call results
+        // ----------------------------------------------------------------------
+        const callerPhone = data.caller?.number || data.customer_number || null;
+        if (callerPhone) {
+          try {
+            const path = require('path');
+            const dotenv = require('dotenv');
+            const { createClient } = require('@supabase/supabase-js');
+
+            const crmEnvPath = path.resolve(__dirname, '../../../../../bot-dashboard/getaipilot.online/.env');
+            const crmEnv = dotenv.config({ path: crmEnvPath }).parsed;
+
+            if (crmEnv && crmEnv.VITE_SUPABASE_URL && crmEnv.VITE_SUPABASE_ANON_KEY) {
+               const crmSupabase = createClient(crmEnv.VITE_SUPABASE_URL, crmEnv.VITE_SUPABASE_ANON_KEY);
+
+               const evaluation = evaluateCallLeadOutcome(data);
+               console.log(`[Webhook] Evaluated call for ${maskPhone(callerPhone)} -> Status: ${evaluation.status}, Category: ${evaluation.category}`);
+
+               const cleanPhone = callerPhone.replace('+', '');
+
+               const { error: crmError } = await crmSupabase
+                 .from('crm_contacts')
+                 .update({
+                    status: evaluation.status,
+                    notes: evaluation.notes
+                 })
+                 .or(`phone.eq.${callerPhone},phone.eq.+${cleanPhone},phone.eq.${cleanPhone}`);
+
+               if (crmError) {
+                  console.error("[Webhook] Failed to update CRM Lead:", crmError.message);
+               } else {
+                  console.log(`[Webhook] Updated CRM lead for ${maskPhone(callerPhone)} with status '${evaluation.status}'`);
+               }
+            }
+          } catch (ecoErr: any) {
+             console.error("[Webhook] Failed to notify CRM:", ecoErr?.message || ecoErr);
+          }
+        }
+        // ----------------------------------------------------------------------
       }
-      // ----------------------------------------------------------------------
-    }
 
-    // Normalize Vomyra payload into VoicePilot Events
-    const normalizedEvents = await VomyraNormalizer.normalize(req.body);
+      // Normalize Vomyra payload into VoicePilot Events
+      const normalizedEvents = await VomyraNormalizer.normalize(req.body);
 
-    // Publish each normalized event to EventBus (Decoupled Subscribers)
-    const eventBus = EventBus.getInstance();
-    for (const normEvent of normalizedEvents) {
-      await eventBus.publish(normEvent, req.body);
+      // Publish each normalized event to EventBus (Decoupled Subscribers)
+      const eventBus = EventBus.getInstance();
+      for (const normEvent of normalizedEvents) {
+        await eventBus.publish(normEvent, req.body);
+      }
+    } catch (err: any) {
+      console.error('[Vomyra Webhook] Event Normalization Error:', err.message);
     }
-  } catch (err: any) {
-    console.error('[Vomyra Webhook] Event Normalization Error:', err.message);
-  }
-});
+  };
+}
+
+// POST /api/v1/webhooks/vomyra - Ingest Real-time Call Events from Vomyra
+webhookRouter.post('/vomyra', createVomyraWebhookHandler());
 
 // Razorpay Webhook Handler
 // This must be mounted with express.raw() in index.ts BEFORE express.json()
