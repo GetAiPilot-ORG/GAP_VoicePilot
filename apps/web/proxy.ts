@@ -1,15 +1,34 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isDemoSubdomainHost } from "@/lib/demoLandingUrl";
 
 export async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  });
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  const isDemoSubdomain = isDemoSubdomainHost(host);
+  const shouldRewriteDemoRoot = isDemoSubdomain && request.nextUrl.pathname === "/";
+
+  const createResponse = () => {
+    if (shouldRewriteDemoRoot) {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = "/ai-demo";
+      return NextResponse.rewrite(rewriteUrl, {
+        request: {
+          headers: request.headers,
+        },
+      });
+    }
+    return NextResponse.next({
+      request: {
+        headers: request.headers,
+      },
+    });
+  };
+
+  let supabaseResponse = createResponse();
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const cookieDomain = process.env.NEXT_PUBLIC_COOKIE_DOMAIN?.trim() || undefined;
 
   if (!supabaseUrl || !supabaseAnonKey) {
     return supabaseResponse;
@@ -24,14 +43,15 @@ export async function proxy(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) =>
+          cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
-          supabaseResponse = NextResponse.next({
-            request,
-          });
+          supabaseResponse = createResponse();
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
+            supabaseResponse.cookies.set(name, value, {
+              ...options,
+              ...(cookieDomain ? { domain: cookieDomain } : {}),
+            })
           );
         },
       },
@@ -61,7 +81,12 @@ export async function proxy(request: NextRequest) {
     (request.nextUrl.pathname === "/login" || request.nextUrl.pathname === "/signup")
   ) {
     const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
+    const redirectTo = request.nextUrl.searchParams.get("redirectTo");
+    if (redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")) {
+      return NextResponse.redirect(new URL(redirectTo, request.url));
+    }
+    url.pathname = isDemoSubdomain ? "/ai-demo" : "/dashboard";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 

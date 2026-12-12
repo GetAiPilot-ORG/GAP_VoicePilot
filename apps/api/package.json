@@ -9,7 +9,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "start:campaign-worker": "node dist/workers/campaignWorker.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsx --test src/__tests__/demoHardening.test.ts"
   },
   "keywords": [],
   "author": "",

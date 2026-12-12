@@ -1,4 +1,16 @@
 const DEFAULT_VOMYRA_BASE_URL = "https://api.vomyra.com";
+const DEFAULT_VOMYRA_TIMEOUT_MS = 10000;
+
+export class VomyraTimeoutError extends Error {
+  public readonly isTimeout = true;
+  public readonly timeoutMs: number;
+
+  constructor(path: string, timeoutMs: number) {
+    super(`Vomyra request timed out after ${timeoutMs}ms (${path})`);
+    this.name = "VomyraTimeoutError";
+    this.timeoutMs = timeoutMs;
+  }
+}
 
 function getVomyraConfig() {
   const apiKey = process.env.VOMYRA_API_KEY;
@@ -12,15 +24,51 @@ function getVomyraConfig() {
   };
 }
 
-export function vomyraRequest(path: string, init: RequestInit = {}) {
+export interface VomyraRequestInit extends RequestInit {
+  timeoutMs?: number;
+}
+
+export async function vomyraRequest(path: string, init: VomyraRequestInit = {}): Promise<Response> {
   const { apiKey, baseUrl } = getVomyraConfig();
-  const headers = new Headers(init.headers);
+  const { timeoutMs = DEFAULT_VOMYRA_TIMEOUT_MS, signal: externalSignal, ...fetchInit } = init;
+
+  const headers = new Headers(fetchInit.headers);
   headers.set("x-api-key", apiKey);
 
-  return fetch(`${baseUrl}${path.startsWith("/") ? path : `/${path}`}`, {
-    ...init,
-    headers,
-  });
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    return await fetch(`${baseUrl}${path.startsWith("/") ? path : `/${path}`}`, {
+      ...fetchInit,
+      headers,
+      signal: controller.signal,
+    });
+  } catch (err: any) {
+    if (timedOut || err?.name === "AbortError") {
+      throw new VomyraTimeoutError(path, timeoutMs);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
 }
 
 export async function fetchVomyraCalls(limit: number) {

@@ -1,6 +1,7 @@
 import '../config/env';
 import { supabaseAdmin as supabase } from '../config/supabase';
 import { VomyraClient } from '../services/voice/providers/vomyra/client';
+import { maskPhone } from '../utils/redact';
 
 const provider = new VomyraClient();
 const pollMs = Number(process.env.CAMPAIGN_WORKER_POLL_MS || 1000);
@@ -58,7 +59,7 @@ async function processBatch() {
   }
   for (const job of jobs || []) {
     try {
-      console.log(`[CampaignWorker] Initiating call for job ${job.id} (campaign: ${job.campaign_id}, recipient: ${job.call_payload?.customer_number})`);
+      console.log(`[CampaignWorker] Initiating call for job ${job.id} (campaign: ${job.campaign_id}, recipient: ${maskPhone(job.call_payload?.customer_number)})`);
       
       // Inject dispatch_job_id and idempotency_key into additional_data
       const payload = {
