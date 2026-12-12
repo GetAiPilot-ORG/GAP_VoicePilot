@@ -1,22 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isDemoSubdomainHost } from "@/lib/demoLandingUrl";
 
 export async function proxy(request: NextRequest) {
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const isDemoSubdomain = isDemoSubdomainHost(host);
-  const shouldRewriteDemoRoot = isDemoSubdomain && request.nextUrl.pathname === "/";
-
   const createResponse = () => {
-    if (shouldRewriteDemoRoot) {
-      const rewriteUrl = request.nextUrl.clone();
-      rewriteUrl.pathname = "/ai-demo";
-      return NextResponse.rewrite(rewriteUrl, {
-        request: {
-          headers: request.headers,
-        },
-      });
-    }
     return NextResponse.next({
       request: {
         headers: request.headers,
@@ -85,7 +71,7 @@ export async function proxy(request: NextRequest) {
     if (redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")) {
       return NextResponse.redirect(new URL(redirectTo, request.url));
     }
-    url.pathname = isDemoSubdomain ? "/ai-demo" : "/dashboard";
+    url.pathname = "/dashboard";
     url.search = "";
     return NextResponse.redirect(url);
   }
