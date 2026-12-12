@@ -71,256 +71,340 @@ export async function getBillingDataAction() {
     .eq("workspace_id", workspaceId)
     .maybeSingle();
 
-  // 2.1 Auto-Reconciliation with Hub Database if no active plan or balance is 0
-  if (!sub || sub.status !== "active" || balance === 0) {
-    try {
-      const cookieStore = await cookies();
-      const supabase = await createServerSupabaseClient(cookieStore);
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+  // 2.1 Always reconcile with Hub Database (app_user_subscriptions) so upgrades,
+  // downgrades, expirations, and platform-specific plans stay in sync.
+  try {
+    const cookieStore = await cookies();
+    const supabase = await createServerSupabaseClient(cookieStore);
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-      if (user?.email) {
-        const hubUrl =
-          process.env.HUB_SUPABASE_URL ||
-          "https://uklxlappjcuvdqjvecfh.supabase.co";
-        const hubKey =
-          process.env.HUB_SUPABASE_SERVICE_ROLE_KEY ||
-          "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVrbHhsYXBwamN1dmRxanZlY2ZoIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2ODE0NzA4MywiZXhwIjoyMDgzNzIzMDgzfQ.8raDYx4BqeVELD691E720qBORhWEI4L68c_ED2JIt5w";
-        const hubClient = createClient(hubUrl, hubKey);
+    if (user?.email) {
+      const hubUrl =
+        process.env.HUB_SUPABASE_URL ||
+        "https://uklxlappjcuvdqjvecfh.supabase.co";
+      const hubKey =
+        process.env.HUB_SUPABASE_SERVICE_ROLE_KEY ||
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVrbHhsYXBwamN1dmRxanZlY2ZoIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2ODE0NzA4MywiZXhwIjoyMDgzNzIzMDgzfQ.8raDYx4BqeVELD691E720qBORhWEI4L68c_ED2JIt5w";
+      const hubClient = createClient(hubUrl, hubKey);
 
-        const { data: hubProfile } = await hubClient
-          .from("profiles")
-          .select("id, is_admin, role, subscription")
-          .ilike("email", user.email)
-          .maybeSingle();
+      const { data: hubProfile } = await hubClient
+        .from("profiles")
+        .select("id, is_admin, role, subscription")
+        .ilike("email", user.email)
+        .maybeSingle();
 
-        if (hubProfile) {
-          const [{ data: hubSub }, { data: hubPayments }] = await Promise.all([
-            hubClient
-              .from("app_user_subscriptions")
-              .select("*")
-              .eq("user_id", hubProfile.id)
-              .maybeSingle(),
-            hubClient
-              .from("app_subscription_payments")
-              .select("plan_id, plan_label, payment_id, charged_at, created_at, raw, payment_status")
-              .eq("user_id", hubProfile.id)
-              .order("created_at", { ascending: false })
-              .limit(5),
-          ]);
+      if (hubProfile) {
+        const [{ data: hubSub }] = await Promise.all([
+          hubClient
+            .from("app_user_subscriptions")
+            .select("*")
+            .eq("user_id", hubProfile.id)
+            .maybeSingle(),
+        ]);
 
-          const nowMs = Date.now();
-          const isPrivileged =
-            Boolean(hubProfile.is_admin) ||
-            ["admin", "tester"].includes(String(hubProfile.role || "").toLowerCase());
+        const nowMs = Date.now();
+        const hubRole = String(hubProfile.role || "").toLowerCase();
+        const isHubAdmin = Boolean(hubProfile.is_admin) || hubRole === "admin";
+        const isHubTester = !isHubAdmin && hubRole === "tester";
 
-          const isHubSubActive = Boolean(
-            hubSub?.plan_id &&
-            hubSub.plan_id !== "free" &&
-            hubSub.plan_id !== "free_trial" &&
-            (isPrivileged ||
-              (["active", "prepaid", "captured", "trialing"].includes(
-                String(hubSub.status || hubSub.subscription_status || "").toLowerCase(),
-              ) &&
-                (!hubSub.expires_at || new Date(hubSub.expires_at).getTime() > nowMs))),
-          );
+        const parsePlanTokens = (rawVal: unknown): string[] => {
+          if (!rawVal) return [];
+          const s = String(rawVal).trim();
+          if (!s) return [];
+          if (s.startsWith("[") && s.endsWith("]")) {
+            try {
+              const parsed = JSON.parse(s);
+              if (Array.isArray(parsed)) return parsed.map((v) => String(v || "").trim()).filter(Boolean);
+            } catch {
+              // fall through
+            }
+          }
+          return [s];
+        };
 
-          let activePayPlanId = "";
-          let activePayLabel = "";
-          let activePayPaymentId = "";
-          let activePayStartedAt = "";
-          let activePayExpiresAt = "";
+        const resolveVoicePlanFromHub = (planIdRaw: unknown, planLabelRaw: unknown) => {
+          const ids = parsePlanTokens(planIdRaw);
+          const labels = parsePlanTokens(planLabelRaw);
+          const candidates = ids.length ? ids.map((id, i) => `${id} ${labels[i] || ""}`.toLowerCase()) : [labels.join(" ").toLowerCase()];
 
-          if (!isHubSubActive && hubPayments?.length) {
-            for (const p of hubPayments as any[]) {
-              if (p?.payment_status === "failed" || p?.plan_id === "free_trial") continue;
-              if (Array.isArray(p?.raw?.active_plans)) {
-                const validAp = p.raw.active_plans.find(
-                  (ap: any) => ap?.expires_at && new Date(ap.expires_at).getTime() > nowMs && ap?.plan_id !== "free_trial",
-                );
-                if (validAp) {
-                  activePayPlanId = validAp.plan_id || p.plan_id;
-                  activePayLabel = validAp.plan_label || p.plan_label;
-                  activePayPaymentId = p.payment_id || "";
-                  activePayStartedAt = validAp.started_at || p.charged_at || p.created_at;
-                  activePayExpiresAt = validAp.expires_at;
-                  break;
-                }
-              }
-              const ts = p?.charged_at || p?.created_at;
-              if (ts && p?.plan_id) {
-                const endMs = new Date(ts).getTime() + 32 * 86400000;
-                if (endMs > nowMs) {
-                  activePayPlanId = p.plan_id;
-                  activePayLabel = p.plan_label;
-                  activePayPaymentId = p.payment_id || "";
-                  activePayStartedAt = ts;
-                  activePayExpiresAt = new Date(endMs).toISOString();
-                  break;
-                }
+          const specs = [
+            {
+              rank: 60,
+              match: (c: string) =>
+                c.includes("enterprise") || c.includes("enterprice") || c.includes("gap_scale") || c.includes("ultimate"),
+              targetPlanId: "gap_enterprise",
+              planLabel: "GAP Enterprise",
+              targetMins: 250,
+              priceMonthly: 8999,
+              maxAssistants: 20,
+              maxConcurrentCalls: 5,
+              extraMinRate: 4,
+              isBundle: true,
+            },
+            {
+              rank: 50,
+              match: (c: string) =>
+                c.includes("gap_core") ||
+                c.includes("gap core") ||
+                c.includes("all_in_one") ||
+                c.includes("bundle") ||
+                c.includes("gap_max"),
+              targetPlanId: "gap_core",
+              planLabel: "GAP Core",
+              targetMins: 300,
+              priceMonthly: 4999,
+              maxAssistants: 5,
+              maxConcurrentCalls: 2,
+              extraMinRate: 4,
+              isBundle: true,
+            },
+            {
+              rank: 30,
+              match: (c: string) =>
+                c.includes("calling_elite") || c.includes("call_elite") || c.includes("call elite") || c.includes("voice_elite"),
+              targetPlanId: "call_elite",
+              planLabel: "call elite",
+              targetMins: 2000,
+              priceMonthly: 7999,
+              maxAssistants: 20,
+              maxConcurrentCalls: 4,
+              extraMinRate: 4,
+              isBundle: false,
+            },
+            {
+              rank: 20,
+              match: (c: string) =>
+                c.includes("calling_pro") || c.includes("call_pro") || c.includes("call pro") || c.includes("voice_pro"),
+              targetPlanId: "call_pro",
+              planLabel: "call pro",
+              targetMins: 1000,
+              priceMonthly: 4999,
+              maxAssistants: 5,
+              maxConcurrentCalls: 2,
+              extraMinRate: 5,
+              isBundle: false,
+            },
+            {
+              rank: 10,
+              match: (c: string) =>
+                c.includes("calling_lite") ||
+                c.includes("call_lite") ||
+                c.includes("call basic") ||
+                c.includes("voice_lite") ||
+                c.includes("telecalling_agent_basic"),
+              targetPlanId: "call_lite",
+              planLabel: "call basic",
+              targetMins: 250,
+              priceMonthly: 1499,
+              maxAssistants: 1,
+              maxConcurrentCalls: 1,
+              extraMinRate: 6,
+              isBundle: false,
+            },
+          ];
+
+          let best: (typeof specs)[number] | null = null;
+          for (const candidate of candidates) {
+            if (!candidate || candidate === "free" || candidate === "free_trial") continue;
+            // Explicitly ignore other platform-specific plans (WhatsApp, Telegram, Social, CRM)
+            const isOtherPlatformOnly =
+              (candidate.includes("whatsapp") ||
+                candidate.includes("wa_") ||
+                candidate.includes("wp_") ||
+                candidate.includes("telegram") ||
+                candidate.includes("tg_") ||
+                candidate.includes("social") ||
+                candidate.includes("crm_")) &&
+              !candidate.includes("gap_") &&
+              !candidate.includes("all_in_one") &&
+              !candidate.includes("bundle") &&
+              !candidate.includes("enterprise") &&
+              !candidate.includes("enterprice");
+            if (isOtherPlatformOnly) continue;
+
+            for (const spec of specs) {
+              if (spec.match(candidate)) {
+                if (!best || spec.rank > best.rank) best = spec;
+                break;
               }
             }
           }
+          return best;
+        };
 
-          const resolvedPlanIdStr = isHubSubActive
-            ? String(hubSub.plan_id || "")
-            : activePayPlanId
-              ? activePayPlanId
-              : isPrivileged
-                ? "gap_enterprise"
-                : "";
+        const hubSubStatus = String(hubSub?.status || hubSub?.subscription_status || "").toLowerCase();
+        const hasHubSubRow = Boolean(hubSub && (hubSub.plan_id || hubSub.plan_label));
+        const isHubSubActive = Boolean(
+          hubSub?.plan_id &&
+            hubSub.plan_id !== "free" &&
+            hubSub.plan_id !== "free_trial" &&
+            (hubSubStatus === "" ||
+              ["active", "prepaid", "captured", "trialing", "authenticated"].includes(hubSubStatus)) &&
+            (!hubSub.expires_at || new Date(hubSub.expires_at).getTime() > nowMs),
+        );
 
-          const resolvedPlanLabelStr = isHubSubActive
-            ? String(hubSub.plan_label || "")
-            : activePayLabel
-              ? activePayLabel
-              : isPrivileged
-                ? "GAP Enterprise"
-                : "";
+        const resolvedPlanIdStr = isHubAdmin
+          ? "gap_enterprice"
+          : isHubTester
+            ? "gap_core"
+            : isHubSubActive
+              ? String(hubSub.plan_id || "")
+              : "";
 
-          if (resolvedPlanIdStr) {
-            const planIdsStr = resolvedPlanIdStr.toLowerCase();
-            const planLabelsStr = resolvedPlanLabelStr.toLowerCase();
+        const resolvedPlanLabelStr = isHubAdmin
+          ? "GAP Enterprise"
+          : isHubTester
+            ? "GAP Core"
+            : isHubSubActive
+              ? String(hubSub.plan_label || "")
+              : "";
 
-            const isEnterprise =
-              planIdsStr.includes("enterprise") ||
-              planIdsStr.includes("enterprice") ||
-              planIdsStr.includes("gap_scale") ||
-              planLabelsStr.includes("enterprise");
+        const matchedVoicePlan = resolvedPlanIdStr
+          ? resolveVoicePlanFromHub(resolvedPlanIdStr, resolvedPlanLabelStr)
+          : null;
 
-            const isCore =
-              !isEnterprise &&
-              (planIdsStr.includes("gap_core") ||
-                planIdsStr.includes("all_in_one") ||
-                planIdsStr.includes("bundle") ||
-                planIdsStr.includes("gap_max") ||
-                planLabelsStr.includes("gap core") ||
-                planLabelsStr.includes("gap max"));
+        if (matchedVoicePlan) {
+          // Sync dynamic label & limits from Hub pricing_plans table
+          const { data: hubPricingRows } = await hubClient
+            .from("pricing_plans")
+            .select("plan_name, plan_label, amount, included_call_minutes, extra_call_rate_paise")
+            .eq("is_active", true);
 
-            const isPro =
-              !isEnterprise &&
-              !isCore &&
-              (planIdsStr.includes("gap_pro") ||
-                planLabelsStr.includes("gap pro") ||
-                planIdsStr === "pro");
+          const parsedHubIds = parsePlanTokens(resolvedPlanIdStr).map((t) => t.toLowerCase());
+          const matchedPricingRow = (hubPricingRows || []).find((row: any) =>
+            parsedHubIds.includes(String(row.plan_name || "").toLowerCase()),
+          );
 
-            if (isEnterprise || isCore || isPro) {
-              const targetPlanId = isEnterprise
-                ? "gap_enterprise"
-                : isCore
-                  ? "gap_core"
-                  : "gap_pro";
-              const targetMins = isEnterprise ? 250 : isCore ? 300 : 100;
-              const planLabel = isEnterprise
-                ? "GAP Enterprise"
-                : isCore
-                  ? "GAP Core"
-                  : "GAP Pro";
+          const { targetPlanId } = matchedVoicePlan;
+          const planLabel =
+            matchedPricingRow?.plan_label ||
+            (resolvedPlanLabelStr && !resolvedPlanLabelStr.startsWith("[") ? resolvedPlanLabelStr : "") ||
+            matchedVoicePlan.planLabel;
+          const targetMins = Number(matchedPricingRow?.included_call_minutes) || matchedVoicePlan.targetMins;
+          const priceMonthly = matchedPricingRow?.amount ? Math.round(Number(matchedPricingRow.amount) / 100) : matchedVoicePlan.priceMonthly;
+          const extraMinRate = matchedPricingRow?.extra_call_rate_paise ? Math.round(Number(matchedPricingRow.extra_call_rate_paise) / 100) : matchedVoicePlan.extraMinRate;
+          const { maxAssistants, maxConcurrentCalls, isBundle } = matchedVoicePlan;
 
-              // Ensure plan exists in Voice Pilot DB
-              const { data: planExists } = await adminClient
-                .from("plans")
-                .select("id")
-                .eq("id", targetPlanId)
-                .maybeSingle();
+          // Ensure plan exists in Voice Pilot DB and keep its name synced with pricing_plans.plan_label
+          const { data: planExists } = await adminClient
+            .from("plans")
+            .select("id, name")
+            .eq("id", targetPlanId)
+            .maybeSingle();
 
-              if (!planExists) {
-                await adminClient.from("plans").insert({
-                  id: targetPlanId,
-                  name: planLabel,
-                  price_monthly: isEnterprise ? 8999 : 4999,
-                  included_credits: targetMins,
-                  max_assistants: isEnterprise ? 20 : 5,
-                  max_concurrent_calls: isEnterprise ? 5 : 2,
-                  features: {
-                    badge: planLabel,
-                    description: `${targetMins} AI calling minutes included in ${planLabel}`,
-                    extra_min_rate: isEnterprise || isCore ? 4 : 5,
-                    campaigns: true,
-                    ecosystem: true,
-                  },
-                  is_active: true,
-                });
-              }
+          if (!planExists) {
+            await adminClient.from("plans").insert({
+              id: targetPlanId,
+              name: planLabel,
+              price_monthly: priceMonthly,
+              included_credits: targetMins,
+              max_assistants: maxAssistants,
+              max_concurrent_calls: maxConcurrentCalls,
+              features: {
+                badge: planLabel,
+                description: `${targetMins} AI calling minutes included in ${planLabel}`,
+                extra_min_rate: extraMinRate,
+                campaigns: true,
+                ecosystem: isBundle,
+              },
+              is_active: true,
+            });
+          } else if (planExists.name !== planLabel) {
+            await adminClient
+              .from("plans")
+              .update({ name: planLabel })
+              .eq("id", targetPlanId);
+          }
 
-              // Update/insert workspace subscription
-              if (!sub || sub.status !== "active" || sub.plan_id !== targetPlanId) {
-                await adminClient.from("workspace_subscriptions").upsert(
-                  {
-                    workspace_id: workspaceId,
-                    plan_id: targetPlanId,
-                    status: "active",
-                    current_period_start:
-                      (isHubSubActive ? hubSub.started_at : activePayStartedAt) ||
-                      new Date().toISOString(),
-                    current_period_end:
-                      (isHubSubActive ? hubSub.expires_at : activePayExpiresAt) ||
-                      new Date(Date.now() + 30 * 86400000).toISOString(),
-                    ...(isHubSubActive && hubSub.last_payment_id
-                      ? { razorpay_payment_id: hubSub.last_payment_id }
-                      : activePayPaymentId
-                        ? { razorpay_payment_id: activePayPaymentId }
-                        : {}),
-                    updated_at: new Date().toISOString(),
-                  },
-                  { onConflict: "workspace_id" },
-                );
+          // Update/insert workspace subscription
+          if (!sub || sub.status !== "active" || sub.plan_id !== targetPlanId) {
+            await adminClient.from("workspace_subscriptions").upsert(
+              {
+                workspace_id: workspaceId,
+                plan_id: targetPlanId,
+                status: "active",
+                current_period_start:
+                  (isHubSubActive ? hubSub.started_at : undefined) ||
+                  new Date().toISOString(),
+                current_period_end:
+                  (isHubSubActive ? hubSub.expires_at : undefined) ||
+                  new Date(Date.now() + 30 * 86400000).toISOString(),
+                ...(isHubSubActive && hubSub.last_payment_id
+                  ? { razorpay_payment_id: hubSub.last_payment_id }
+                  : {}),
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: "workspace_id" },
+            );
 
-                await adminClient
-                  .from("profiles")
-                  .update({
-                    current_plan: targetPlanId,
-                  })
-                  .eq("id", user.id);
-              }
+            await adminClient
+              .from("profiles")
+              .update({
+                current_plan: targetPlanId,
+              })
+              .eq("id", user.id);
+          }
 
-              // Ensure credits are granted
-              if (balance === 0) {
-                const { data: existingLedger } = await adminClient
-                  .from("credit_ledger")
-                  .select("id")
-                  .eq("workspace_id", workspaceId)
-                  .limit(1);
+          // Ensure credits are granted
+          if (balance === 0) {
+            const { data: existingLedger } = await adminClient
+              .from("credit_ledger")
+              .select("id")
+              .eq("workspace_id", workspaceId)
+              .limit(1);
 
-                if (!existingLedger || existingLedger.length === 0) {
-                  await adminClient.from("credit_ledger").insert({
-                    workspace_id: workspaceId,
-                    type: "grant",
-                    amount: targetMins,
-                    description: `${planLabel} Included Monthly Credits (${targetMins} AI Mins)`,
-                    reference_id:
-                      (isHubSubActive ? hubSub.last_payment_id : activePayPaymentId) ||
-                      `hub_sync_${Date.now()}`,
-                    created_at: new Date().toISOString(),
-                  });
-                }
-              }
-
-              // Re-fetch sub and balance
-              const [reSub, reBal] = await Promise.all([
-                adminClient
-                  .from("workspace_subscriptions")
-                  .select("*, plans(*)")
-                  .eq("workspace_id", workspaceId)
-                  .eq("status", "active")
-                  .maybeSingle(),
-                adminClient.rpc("get_workspace_credit_balance", {
-                  p_workspace_id: workspaceId,
-                }),
-              ]);
-              if (reSub.data) sub = reSub.data;
-              balance = Number(reBal.data || targetMins);
+            if (!existingLedger || existingLedger.length === 0) {
+              await adminClient.from("credit_ledger").insert({
+                workspace_id: workspaceId,
+                type: "grant",
+                amount: targetMins,
+                description: `${planLabel} Included Monthly Credits (${targetMins} AI Mins)`,
+                reference_id:
+                  (isHubSubActive ? hubSub.last_payment_id : undefined) ||
+                  `hub_sync_${Date.now()}`,
+                created_at: new Date().toISOString(),
+              });
             }
-          } else if (
-            !isPrivileged &&
-            sub &&
-            (sub.plan_id === "gap_pro" ||
-              sub.plan_id === "gap_core" ||
-              sub.plan_id === "gap_enterprise" ||
-              String(sub.plan_id).startsWith("gap_"))
-          ) {
-            // Hub has no active paid/admin ecosystem subscription for this user -> downgrade/cancel GAP bundle sub
+          }
+
+          // Re-fetch sub and balance
+          const [reSub, reBal] = await Promise.all([
+            adminClient
+              .from("workspace_subscriptions")
+              .select("*, plans(*)")
+              .eq("workspace_id", workspaceId)
+              .eq("status", "active")
+              .maybeSingle(),
+            adminClient.rpc("get_workspace_credit_balance", {
+              p_workspace_id: workspaceId,
+            }),
+          ]);
+          if (reSub.data) sub = reSub.data;
+          balance = Number(reBal.data || targetMins);
+        } else if (sub && sub.status === "active") {
+          // Check if the current active sub was synced from Hub (not a direct local VoicePilot payment)
+          const isGapBundleSub =
+            sub.plan_id === "gap_pro" ||
+            sub.plan_id === "gap_core" ||
+            sub.plan_id === "gap_enterprise" ||
+            String(sub.plan_id || "").startsWith("gap_");
+
+          let hasLocalPayment = false;
+          if (!isGapBundleSub && sub.razorpay_payment_id) {
+            const { data: localIntent } = await adminClient
+              .from("payment_intents")
+              .select("id")
+              .eq("workspace_id", workspaceId)
+              .eq("razorpay_payment_id", sub.razorpay_payment_id)
+              .limit(1)
+              .maybeSingle();
+            hasLocalPayment = Boolean(localIntent);
+          }
+
+          if (isGapBundleSub || !hasLocalPayment) {
+            // Hub has no active Voice-eligible plan (e.g. free, expired, or WhatsApp/Telegram/CRM-only plan)
             await adminClient
               .from("workspace_subscriptions")
               .update({
@@ -334,25 +418,23 @@ export async function getBillingDataAction() {
               .update({ current_plan: null })
               .eq("id", user.id);
 
-            // Clear promotional grant ledger entries if present
             await adminClient
               .from("credit_ledger")
               .delete()
               .eq("workspace_id", workspaceId)
               .ilike("description", "%Included Monthly Credits%");
 
-            const reBal = await adminClient.rpc(
-              "get_workspace_credit_balance",
-              { p_workspace_id: workspaceId },
-            );
+            const reBal = await adminClient.rpc("get_workspace_credit_balance", {
+              p_workspace_id: workspaceId,
+            });
             sub = null;
             balance = Math.max(0, Number(reBal.data || 0));
           }
         }
       }
-    } catch (e) {
-      console.warn("Auto-reconcile check notice:", e);
     }
+  } catch (e) {
+    console.warn("Auto-reconcile check notice:", e);
   }
 
   // 3. Get All Plans (active and unique)
