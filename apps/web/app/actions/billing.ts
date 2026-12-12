@@ -80,13 +80,9 @@ export async function getBillingDataAction() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (user?.email) {
-        const hubUrl =
-          process.env.HUB_SUPABASE_URL ||
-          "https://uklxlappjcuvdqjvecfh.supabase.co";
-        const hubKey =
-          process.env.HUB_SUPABASE_SERVICE_ROLE_KEY ||
-          "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVrbHhsYXBwamN1dmRxanZlY2ZoIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2ODE0NzA4MywiZXhwIjoyMDgzNzIzMDgzfQ.8raDYx4BqeVELD691E720qBORhWEI4L68c_ED2JIt5w";
+      if (user?.email && process.env.HUB_SUPABASE_URL && process.env.HUB_SUPABASE_SERVICE_ROLE_KEY) {
+        const hubUrl = process.env.HUB_SUPABASE_URL;
+        const hubKey = process.env.HUB_SUPABASE_SERVICE_ROLE_KEY;
         const hubClient = createClient(hubUrl, hubKey);
 
         const { data: hubProfile } = await hubClient
