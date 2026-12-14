@@ -19,15 +19,12 @@ npm install
 
 # Build frontend and backend
 echo "Building applications..."
+rm -rf .turbo/cache
 npm run build
 
-# Start or reload PM2 processes
-echo "Reloading PM2 applications..."
-if pm2 list | grep -q "voicepilot-frontend"; then
-    pm2 reload ecosystem.config.js --env production
-else
-    pm2 start ecosystem.config.js --env production
-fi
+# Start or restart PM2 processes (fork mode requires restart, not reload)
+echo "Restarting PM2 applications..."
+pm2 startOrRestart ecosystem.config.js --env production --update-env
 
 # Save PM2 state
 pm2 save
