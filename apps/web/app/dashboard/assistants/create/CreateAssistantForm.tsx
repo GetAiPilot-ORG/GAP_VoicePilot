@@ -1420,7 +1420,7 @@ Escalate to the appropriate department when necessary, and clearly inform the ca
             <div className="p-5 border border-hairline rounded-[12px] bg-surface-soft/60 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <img src="/assets/google-logo.png" alt="Google Sheets Logo" className="w-7 h-7 object-contain shrink-0" />
+                  <img src="/assets/google-logo.webp" alt="Google Sheets Logo" width={28} height={28} className="w-7 h-7 object-contain shrink-0" />
                   <div>
                     <div className="flex items-center gap-2">
                       <h4 className="font-bold text-sm text-black">Google Sheets</h4>
@@ -1484,7 +1484,7 @@ Escalate to the appropriate department when necessary, and clearly inform the ca
             <div className="p-5 border border-hairline rounded-[12px] bg-surface-soft/60 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <img src="/assets/google-logo.png" alt="Google Calendar Logo" className="w-7 h-7 object-contain shrink-0" />
+                  <img src="/assets/google-logo.webp" alt="Google Calendar Logo" width={28} height={28} className="w-7 h-7 object-contain shrink-0" />
                   <div>
                     <div className="flex items-center gap-2">
                       <h4 className="font-bold text-sm text-black">Google Calendar</h4>

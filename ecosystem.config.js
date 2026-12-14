@@ -22,6 +22,16 @@ module.exports = {
         NODE_ENV: "production",
         PORT: 8005
       }
+    },
+    {
+      name: "voicepilot-campaign-worker",
+      cwd: "./apps/api",
+      script: "dist/workers/campaignWorker.js",
+      instances: 1,
+      exec_mode: "fork",
+      env: {
+        NODE_ENV: "production"
+      }
     }
   ]
 };

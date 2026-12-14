@@ -81,7 +81,6 @@ const customStyles = `
 
 export default function MaintenanceGuard({ children, productKey }: MaintenanceGuardProps) {
   const [status, setStatus] = useState<MaintenanceStatus | null>(null);
-  const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
@@ -163,7 +162,6 @@ export default function MaintenanceGuard({ children, productKey }: MaintenanceGu
         if (mounted) setStatus({ maintenance: false });
       } finally {
         if (mounted) {
-          setLoading(false);
           setIsRefreshing(false);
         }
       }
@@ -182,16 +180,8 @@ export default function MaintenanceGuard({ children, productKey }: MaintenanceGu
     window.location.reload();
   };
 
-  if (loading && !status) {
-    return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-[#f6f5f4]">
-        <div className="animate-pulse flex flex-col items-center gap-4">
-          <div className="h-10 w-10 border-4 border-[#e6e6e6] border-t-[#000000] rounded-full animate-spin" />
-        </div>
-      </div>
-    );
-  }
-
+  // Render page content immediately during SSR and initial hydration so search crawlers
+  // and visitors receive full HTML without a blocking spinner; swap only if maintenance is active.
   if (status?.maintenance) {
     let formattedTime = null;
     if (status.expectedBackAt) {

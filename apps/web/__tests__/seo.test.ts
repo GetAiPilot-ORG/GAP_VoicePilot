@@ -1,0 +1,125 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildBreadcrumbSchema,
+  buildHomeFaqSchema,
+  buildOrganizationSchema,
+  buildPricingOffersSchema,
+  buildSoftwareApplicationSchema,
+  DEFAULT_SITE_URL,
+  getCanonicalSiteUrl,
+  NOINDEX_ROBOTS,
+} from "../lib/seo";
+import { mapRowsToPublishedPlansForSeo } from "../lib/seoPlans";
+import robots from "../app/robots";
+import sitemap from "../app/sitemap";
+
+test("SEO canonical site URL never leaks localhost into production canonicals", () => {
+  const prevMain = process.env.NEXT_PUBLIC_MAIN_SITE_URL;
+  const prevApp = process.env.NEXT_PUBLIC_APP_URL;
+  try {
+    process.env.NEXT_PUBLIC_MAIN_SITE_URL = "http://localhost:3002";
+    process.env.NEXT_PUBLIC_APP_URL = "http://127.0.0.1:3002";
+    assert.equal(getCanonicalSiteUrl(), DEFAULT_SITE_URL);
+
+    process.env.NEXT_PUBLIC_MAIN_SITE_URL = "https://voice.getaipilot.online/";
+    assert.equal(getCanonicalSiteUrl(), "https://voice.getaipilot.online");
+  } finally {
+    if (prevMain === undefined) delete process.env.NEXT_PUBLIC_MAIN_SITE_URL;
+    else process.env.NEXT_PUBLIC_MAIN_SITE_URL = prevMain;
+    if (prevApp === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+    else process.env.NEXT_PUBLIC_APP_URL = prevApp;
+  }
+});
+
+test("robots.ts allows public marketing pages and disallows private routes and /ai-demo", () => {
+  const res = robots();
+  const rule = Array.isArray(res.rules) ? res.rules[0] : res.rules;
+  const allow = Array.isArray(rule.allow) ? rule.allow : [rule.allow];
+  const disallow = Array.isArray(rule.disallow) ? rule.disallow : [rule.disallow];
+
+  assert.ok(allow.includes("/"));
+  assert.ok(allow.includes("/product"));
+  assert.ok(allow.includes("/pricing"));
+  assert.ok(allow.includes("/demo"));
+
+  assert.ok(disallow.includes("/dashboard"));
+  assert.ok(disallow.includes("/login"));
+  assert.ok(disallow.includes("/signup"));
+  assert.ok(disallow.includes("/ai-demo"));
+  assert.ok(disallow.includes("/api"));
+  assert.equal(res.sitemap, `${DEFAULT_SITE_URL}/sitemap.xml`);
+});
+
+test("sitemap.ts includes only canonical public indexable pages and excludes /ai-demo and auth routes", () => {
+  const entries = sitemap();
+  const urls = entries.map((e) => e.url);
+
+  assert.deepEqual(urls, [
+    `${DEFAULT_SITE_URL}/`,
+    `${DEFAULT_SITE_URL}/product`,
+    `${DEFAULT_SITE_URL}/pricing`,
+    `${DEFAULT_SITE_URL}/demo`,
+  ]);
+  assert.ok(!urls.some((u) => u.includes("/ai-demo")));
+  assert.ok(!urls.some((u) => u.includes("/dashboard")));
+  assert.ok(!urls.some((u) => u.includes("/login")));
+});
+
+test("JSON-LD builders reflect live published plans and safely omit offers when unavailable", () => {
+  const org = buildOrganizationSchema(DEFAULT_SITE_URL);
+  assert.equal(org["@context"], "https://schema.org");
+  assert.equal(org["@type"], "Organization");
+  assert.equal(org.url, DEFAULT_SITE_URL);
+
+  // Safe fallback: no fabricated prices when published plans are empty
+  const appNoPlans = buildSoftwareApplicationSchema(DEFAULT_SITE_URL, []);
+  assert.equal(appNoPlans["@type"], "SoftwareApplication");
+  assert.equal((appNoPlans as any).offers, undefined);
+  assert.equal(buildPricingOffersSchema(DEFAULT_SITE_URL, []), null);
+
+  // Live published plan rows deduplicate and map accurately
+  const publishedPlans = mapRowsToPublishedPlansForSeo([
+    { id: "call_lite", name: "Call Start", price_monthly: 1499, included_credits: 100 },
+    { id: "call_pro", name: "CALL PRO", price_monthly: 2999, included_credits: 500 },
+    { id: "call_pro_dup", name: "call pro", price_monthly: 2999, included_credits: 500 },
+    { id: "call_elite", name: "CALL ELITE", price_monthly: 7999, included_credits: 2000 },
+    { id: "enterprise", name: "Enterprise", price_monthly: 0, included_credits: 0 },
+  ]);
+  assert.equal(publishedPlans.length, 3);
+
+  const appWithPlans = buildSoftwareApplicationSchema(DEFAULT_SITE_URL, publishedPlans);
+  assert.equal((appWithPlans as any).offers.priceCurrency, "INR");
+  assert.equal((appWithPlans as any).offers.lowPrice, "1499");
+  assert.equal((appWithPlans as any).offers.highPrice, "7999");
+  assert.equal((appWithPlans as any).offers.offerCount, "3");
+
+  const offers = buildPricingOffersSchema(DEFAULT_SITE_URL, publishedPlans);
+  assert.ok(offers);
+  assert.equal(offers["@type"], "Product");
+  assert.deepEqual(
+    offers.offers.map((o) => ({ name: o.name, price: o.price })),
+    [
+      { name: "Call Start", price: "1499" },
+      { name: "CALL PRO", price: "2999" },
+      { name: "CALL ELITE", price: "7999" },
+    ]
+  );
+
+  const faq = buildHomeFaqSchema();
+  assert.equal(faq["@type"], "FAQPage");
+  assert.equal(faq.mainEntity.length, 4);
+
+  const crumb = buildBreadcrumbSchema(
+    [
+      { name: "Home", path: "/" },
+      { name: "Pricing", path: "/pricing" },
+    ],
+    DEFAULT_SITE_URL
+  );
+  assert.equal(crumb["@type"], "BreadcrumbList");
+  assert.equal(crumb.itemListElement[1].position, 2);
+
+  assert.equal((NOINDEX_ROBOTS as any).index, false);
+  assert.equal((NOINDEX_ROBOTS as any).follow, false);
+});

@@ -929,7 +929,7 @@ export default function DemoPage() {
       <footer
         ref={footerRef}
         className="relative z-10 flex min-h-screen w-full flex-col justify-between overflow-hidden bg-[#f7f6f0] bg-cover bg-bottom bg-no-repeat text-black px-6 pt-12 pb-8 sm:px-12 sm:pt-16 sm:pb-12"
-        style={{ backgroundImage: "url('/assets/footer-bg.png')" }}
+        style={{ backgroundImage: "url('/assets/footer-bg.webp')" }}
       >
         <div className="mx-auto flex w-full max-w-[1340px] flex-1 flex-col justify-between">
           {/* Top Section: Brand + Clocks (Left) & Nav Links (Right) */}

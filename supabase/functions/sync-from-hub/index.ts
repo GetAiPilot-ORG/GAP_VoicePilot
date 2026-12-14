@@ -24,16 +24,47 @@ interface VoicePlanSpec {
   isBundle: boolean;
 }
 
-function mapHubPlanToVoice(planId?: string | null, planLabel?: string | null): VoicePlanSpec | null {
-  const combined = `${planId || ""} ${planLabel || ""}`.toLowerCase().trim();
+function parsePlanTokens(rawVal?: string | null): string[] {
+  if (!rawVal) return [];
+  const s = String(rawVal).trim();
+  if (!s) return [];
+  if (s.startsWith("[") && s.endsWith("]")) {
+    try {
+      const parsed = JSON.parse(s);
+      if (Array.isArray(parsed)) return parsed.map((v) => String(v || "").trim()).filter(Boolean);
+    } catch {
+      // fall through
+    }
+  }
+  return [s];
+}
+
+function mapSingleHubPlanToVoice(combined: string): (VoicePlanSpec & { rank: number }) | null {
   if (!combined || combined === "free" || combined === "free_trial") return null;
+
+  const isOtherPlatformOnly =
+    (combined.includes("whatsapp") ||
+      combined.includes("wa_") ||
+      combined.includes("wp_") ||
+      combined.includes("telegram") ||
+      combined.includes("tg_") ||
+      combined.includes("social") ||
+      combined.includes("crm_")) &&
+    !combined.includes("gap_") &&
+    !combined.includes("all_in_one") &&
+    !combined.includes("bundle") &&
+    !combined.includes("enterprise") &&
+    !combined.includes("enterprice");
+  if (isOtherPlatformOnly) return null;
 
   if (
     combined.includes("enterprise") ||
     combined.includes("enterprice") ||
-    combined.includes("gap_scale")
+    combined.includes("gap_scale") ||
+    combined.includes("ultimate")
   ) {
     return {
+      rank: 60,
       id: "gap_enterprise",
       name: "GAP Enterprise",
       priceMonthly: 8999,
@@ -53,6 +84,7 @@ function mapHubPlanToVoice(planId?: string | null, planLabel?: string | null): V
     combined.includes("gap_max")
   ) {
     return {
+      rank: 50,
       id: "gap_core",
       name: "GAP Core",
       priceMonthly: 4999,
@@ -64,23 +96,11 @@ function mapHubPlanToVoice(planId?: string | null, planLabel?: string | null): V
     };
   }
 
-  if (combined.includes("gap_pro") || combined === "pro") {
+  if (combined.includes("calling_elite") || combined.includes("call_elite") || combined.includes("call elite") || combined.includes("voice_elite")) {
     return {
-      id: "gap_pro",
-      name: "GAP Pro",
-      priceMonthly: 4999,
-      includedCredits: 100,
-      maxAssistants: 5,
-      maxConcurrentCalls: 2,
-      extraMinRate: 5,
-      isBundle: true,
-    };
-  }
-
-  if (combined.includes("calling_elite") || combined.includes("call_elite")) {
-    return {
+      rank: 30,
       id: "call_elite",
-      name: "CALL ELITE",
+      name: "call elite",
       priceMonthly: 7999,
       includedCredits: 2000,
       maxAssistants: 20,
@@ -90,10 +110,11 @@ function mapHubPlanToVoice(planId?: string | null, planLabel?: string | null): V
     };
   }
 
-  if (combined.includes("calling_pro") || combined.includes("call_pro")) {
+  if (combined.includes("calling_pro") || combined.includes("call_pro") || combined.includes("call pro") || combined.includes("voice_pro")) {
     return {
+      rank: 20,
       id: "call_pro",
-      name: "CALL PRO",
+      name: "call pro",
       priceMonthly: 2999,
       includedCredits: 500,
       maxAssistants: 5,
@@ -103,10 +124,17 @@ function mapHubPlanToVoice(planId?: string | null, planLabel?: string | null): V
     };
   }
 
-  if (combined.includes("calling_lite") || combined.includes("call_lite")) {
+  if (
+    combined.includes("calling_lite") ||
+    combined.includes("call_lite") ||
+    combined.includes("call basic") ||
+    combined.includes("voice_lite") ||
+    combined.includes("telecalling_agent_basic")
+  ) {
     return {
+      rank: 10,
       id: "call_lite",
-      name: "CALL LITE",
+      name: "call basic",
       priceMonthly: 1499,
       includedCredits: 100,
       maxAssistants: 1,
@@ -117,6 +145,25 @@ function mapHubPlanToVoice(planId?: string | null, planLabel?: string | null): V
   }
 
   return null;
+}
+
+function mapHubPlanToVoice(planId?: string | null, planLabel?: string | null): VoicePlanSpec | null {
+  const ids = parsePlanTokens(planId);
+  const labels = parsePlanTokens(planLabel);
+  const candidates = ids.length
+    ? ids.map((id, i) => `${id} ${labels[i] || ""}`.toLowerCase().trim())
+    : [`${planId || ""} ${planLabel || ""}`.toLowerCase().trim()];
+
+  let best: (VoicePlanSpec & { rank: number }) | null = null;
+  for (const c of candidates) {
+    const spec = mapSingleHubPlanToVoice(c);
+    if (spec && (!best || spec.rank > best.rank)) {
+      best = spec;
+    }
+  }
+  if (!best) return null;
+  const { rank: _rank, ...result } = best;
+  return result;
 }
 
 Deno.serve(async (req: Request) => {

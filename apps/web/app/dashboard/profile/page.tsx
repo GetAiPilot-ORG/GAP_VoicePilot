@@ -1,6 +1,7 @@
 import { getAdminClient, requireCurrentWorkspace } from "@/lib/workspace";
 import { createClient as createServerSupabaseClient } from "@/utils/supabase/server";
 import { verifyRouteAccess } from "@/app/actions/adminSidebarPermissions";
+import { getBillingDataAction } from "@/app/actions/billing";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { PhoneCall, Fingerprint, Crown, Calendar, Zap } from "lucide-react";
@@ -19,14 +20,9 @@ export default async function ProfilePage() {
   const adminClient = await getAdminClient();
   const { workspaceId } = await requireCurrentWorkspace();
   
-  const { data: balanceData } = await adminClient.rpc("get_workspace_credit_balance", { p_workspace_id: workspaceId });
-  const balance = Number(balanceData || 0);
-
-  const { data: sub } = await adminClient
-    .from("workspace_subscriptions")
-    .select("*, plans(*)")
-    .eq("workspace_id", workspaceId)
-    .maybeSingle();
+  const billingData = await getBillingDataAction();
+  const balance = Number(billingData.balance || 0);
+  const sub = billingData.subscription;
 
   const { data: phoneNumbersData } = await adminClient
     .from("phone_numbers")
@@ -44,9 +40,14 @@ export default async function ProfilePage() {
   const assistantsMap = new Map();
   assistantsData?.forEach(ast => assistantsMap.set(ast.id, ast.name));
 
-  const planName = sub?.plans?.name || "Free Tier";
-  const planStatus = sub?.status || "active";
-  const includedCredits = sub?.plans?.included_credits || 0;
+  const isSubActive = Boolean(
+    sub &&
+      sub.status === "active" &&
+      (!sub.current_period_end || new Date(sub.current_period_end).getTime() > Date.now()),
+  );
+  const planName = isSubActive ? (sub?.plans?.name || "Active Plan") : "Free Tier";
+  const planStatus = isSubActive ? "active" : "free";
+  const includedCredits = isSubActive ? (sub?.plans?.included_credits || 0) : 0;
   
   const startDate = sub?.current_period_start ? new Date(sub.current_period_start) : null;
   const endDate = sub?.current_period_end ? new Date(sub.current_period_end) : null;

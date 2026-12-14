@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "dev:campaign-worker": "tsx watch src/workers/campaignWorker.ts",
-    "build": "tsc",
+    "build": "node -e \"require('fs').rmSync('dist', {recursive: true, force: true})\" && tsc",
     "start": "node dist/index.js",
     "start:campaign-worker": "node dist/workers/campaignWorker.js",
     "test": "tsx --test src/__tests__/demoHardening.test.ts"
