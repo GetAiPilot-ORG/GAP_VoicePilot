@@ -1,9 +1,12 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import AuthSectionOne from "@/components/ui/auth-section-1";
+import { NOINDEX_ROBOTS } from "@/lib/seo";
 
-export const metadata = {
-  title: "Set New Password - GAP VoicePilot",
+export const metadata: Metadata = {
+  title: "Set New Password",
   description: "Set a new password for your GAP VoicePilot account.",
+  robots: NOINDEX_ROBOTS,
 };
 
 export default async function ResetPasswordPage({
