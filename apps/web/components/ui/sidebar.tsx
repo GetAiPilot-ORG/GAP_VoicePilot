@@ -139,28 +139,35 @@ export function SessionNavBar({
               const cp = String(prof.current_plan).toLowerCase();
               if (cp.includes("enterprise") || cp.includes("enterprice") || cp.includes("scale")) planName = "GAP Enterprise";
               else if (cp.includes("gap_core") || cp === "core" || cp.includes("all_in_one")) planName = "GAP Core";
-              else if (cp.includes("pro")) planName = "GAP Pro";
-              else if (cp.includes("elite")) planName = "Call Elite";
-              else if (cp.includes("lite")) planName = "Call Lite";
+              else if (cp.includes("gap_pro") || cp === "pro") planName = "GAP Pro";
+              else if (cp.includes("elite")) planName = "call elite";
+              else if (cp.includes("call_pro") || cp.includes("calling_pro") || cp.includes("voice_pro")) planName = "call pro";
+              else if (cp.includes("lite") || cp.includes("basic")) planName = "call basic";
               else planName = prof.current_plan.replace(/_/g, " ").toUpperCase();
             }
 
             // 2. Fetch full billing data and active plan
             const { getBillingDataAction } = await import("@/app/actions/billing");
             const billingData = await getBillingDataAction();
-            if (billingData?.subscription?.status === "active") {
+            const isSubUnexpired =
+              !billingData?.subscription?.current_period_end ||
+              new Date(billingData.subscription.current_period_end).getTime() > Date.now();
+            if (billingData?.subscription?.status === "active" && isSubUnexpired) {
               if (billingData.subscription.plans?.name) {
                 planName = billingData.subscription.plans.name;
               } else if (billingData.subscription.plan_id) {
                 const pid = String(billingData.subscription.plan_id).toLowerCase();
                 if (pid.includes("enterprise") || pid.includes("enterprice") || pid.includes("scale")) planName = "GAP Enterprise";
                 else if (pid.includes("gap_core") || pid === "core" || pid.includes("all_in_one")) planName = "GAP Core";
-                else if (pid.includes("pro")) planName = "GAP Pro";
-                else planName = String(billingData.subscription.plan_id).toUpperCase();
+                else if (pid.includes("gap_pro") || pid === "pro") planName = "GAP Pro";
+                else if (pid.includes("elite")) planName = "call elite";
+                else if (pid.includes("call_pro") || pid.includes("calling_pro") || pid.includes("voice_pro")) planName = "call pro";
+                else if (pid.includes("lite") || pid.includes("basic")) planName = "call basic";
+                else planName = String(billingData.subscription.plan_id);
               }
             } else {
               // No active paid subscription
-              planName = undefined;
+              planName = "Free";
             }
             balanceMinutes = Math.floor(billingData?.balance || 0);
           } catch (bErr) {
