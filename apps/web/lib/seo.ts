@@ -137,7 +137,9 @@ export function buildHomeFaqSchema() {
 }
 
 /**
- * Builds Product + Offer JSON-LD strictly from verified published plans fetched from Supabase.
+ * Builds Service + OfferCatalog JSON-LD strictly from verified published plans fetched from Supabase.
+ * Uses Service instead of e-commerce Product so Google does not flag SaaS subscriptions with
+ * physical Merchant Listings warnings (shippingDetails, hasMerchantReturnPolicy, product image).
  * Returns null when no verified live plans are available so inaccurate prices are never published.
  */
 export function buildPricingOffersSchema(
@@ -151,24 +153,31 @@ export function buildPricingOffersSchema(
 
   return {
     "@context": "https://schema.org",
-    "@type": "Product",
+    "@type": "Service",
     name: `${SITE_NAME} Calling Plans`,
+    serviceType: "AI Voice Agent & Automated Phone Calling Platform",
     description:
       "Transparent monthly AI calling minute plans for Hindi, English, and Hinglish voice agents.",
-    brand: {
-      "@type": "Brand",
+    provider: {
+      "@type": "Organization",
       name: SITE_NAME,
+      url: siteUrl,
     },
+    areaServed: "IN",
     url: `${siteUrl}/pricing`,
-    offers: paidPlans.map((plan) => ({
-      "@type": "Offer",
-      name: plan.name,
-      description: plan.description,
-      price: String(plan.priceMonthly),
-      priceCurrency: "INR",
-      availability: "https://schema.org/InStock",
-      url: `${siteUrl}/pricing`,
-    })),
+    hasOfferCatalog: {
+      "@type": "OfferCatalog",
+      name: `${SITE_NAME} Monthly Calling Plans`,
+      itemListElement: paidPlans.map((plan) => ({
+        "@type": "Offer",
+        name: plan.name,
+        description: plan.description,
+        price: String(plan.priceMonthly),
+        priceCurrency: "INR",
+        availability: "https://schema.org/InStock",
+        url: `${siteUrl}/pricing`,
+      })),
+    },
   };
 }
 

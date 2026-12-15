@@ -5,6 +5,7 @@ import { Geist, Instrument_Serif } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { DemoModalProvider } from "@/components/demo/GetDemoContext";
 import MaintenanceGuard from "@/components/MaintenanceGuard";
+import { GoogleAnalytics } from "@/components/seo/GoogleAnalytics";
 import { JsonLd } from "@/components/seo/JsonLd";
 import {
   buildOrganizationSchema,
@@ -147,6 +148,7 @@ export default async function RootLayout({
             {children}
           </MaintenanceGuard>
         </DemoModalProvider>
+        <GoogleAnalytics />
       </body>
     </html>
   );

@@ -11,6 +11,12 @@ import {
   NOINDEX_ROBOTS,
 } from "../lib/seo";
 import { mapRowsToPublishedPlansForSeo } from "../lib/seoPlans";
+import {
+  buildSolutionFaqSchema,
+  buildSolutionServiceSchema,
+  getAllSolutionSlugs,
+  SEO_SOLUTIONS,
+} from "../lib/seoSolutions";
 import robots from "../app/robots";
 import sitemap from "../app/sitemap";
 
@@ -41,17 +47,18 @@ test("robots.ts allows public marketing pages and disallows private routes and /
   assert.ok(allow.includes("/"));
   assert.ok(allow.includes("/product"));
   assert.ok(allow.includes("/pricing"));
+  assert.ok(allow.includes("/solutions"));
   assert.ok(allow.includes("/demo"));
 
   assert.ok(disallow.includes("/dashboard"));
+  assert.ok(disallow.includes("/api"));
   assert.ok(disallow.includes("/login"));
   assert.ok(disallow.includes("/signup"));
   assert.ok(disallow.includes("/ai-demo"));
-  assert.ok(disallow.includes("/api"));
   assert.equal(res.sitemap, `${DEFAULT_SITE_URL}/sitemap.xml`);
 });
 
-test("sitemap.ts includes only canonical public indexable pages and excludes /ai-demo and auth routes", () => {
+test("sitemap.ts includes canonical public pages + all industry solution pages and excludes private routes", () => {
   const entries = sitemap();
   const urls = entries.map((e) => e.url);
 
@@ -59,11 +66,39 @@ test("sitemap.ts includes only canonical public indexable pages and excludes /ai
     `${DEFAULT_SITE_URL}/`,
     `${DEFAULT_SITE_URL}/product`,
     `${DEFAULT_SITE_URL}/pricing`,
+    `${DEFAULT_SITE_URL}/solutions`,
+    ...getAllSolutionSlugs().map((slug) => `${DEFAULT_SITE_URL}/solutions/${slug}`),
     `${DEFAULT_SITE_URL}/demo`,
   ]);
+  assert.equal(urls.length, 11);
   assert.ok(!urls.some((u) => u.includes("/ai-demo")));
   assert.ok(!urls.some((u) => u.includes("/dashboard")));
   assert.ok(!urls.some((u) => u.includes("/login")));
+});
+
+test("Industry SEO solutions have unique slugs, valid Service + FAQPage schemas, and valid related links", () => {
+  assert.equal(SEO_SOLUTIONS.length, 6);
+  const slugs = new Set(getAllSolutionSlugs());
+  assert.equal(slugs.size, SEO_SOLUTIONS.length);
+
+  for (const solution of SEO_SOLUTIONS) {
+    assert.ok(solution.metaTitle.length >= 25 && solution.metaTitle.length <= 70);
+    assert.ok(solution.metaDescription.length >= 90 && solution.metaDescription.length <= 185);
+    assert.ok(solution.faqs.length >= 4);
+
+    const service = buildSolutionServiceSchema(solution, DEFAULT_SITE_URL);
+    assert.equal(service["@type"], "Service");
+    assert.equal(service.url, `${DEFAULT_SITE_URL}/solutions/${solution.slug}`);
+
+    const faq = buildSolutionFaqSchema(solution);
+    assert.equal(faq["@type"], "FAQPage");
+    assert.equal(faq.mainEntity.length, solution.faqs.length);
+
+    for (const rel of solution.relatedSlugs) {
+      assert.ok(slugs.has(rel), `Missing related slug: ${rel}`);
+      assert.notEqual(rel, solution.slug);
+    }
+  }
 });
 
 test("JSON-LD builders reflect live published plans and safely omit offers when unavailable", () => {
@@ -96,9 +131,10 @@ test("JSON-LD builders reflect live published plans and safely omit offers when 
 
   const offers = buildPricingOffersSchema(DEFAULT_SITE_URL, publishedPlans);
   assert.ok(offers);
-  assert.equal(offers["@type"], "Product");
+  assert.equal(offers["@type"], "Service");
+  assert.equal(offers.hasOfferCatalog["@type"], "OfferCatalog");
   assert.deepEqual(
-    offers.offers.map((o) => ({ name: o.name, price: o.price })),
+    offers.hasOfferCatalog.itemListElement.map((o) => ({ name: o.name, price: o.price })),
     [
       { name: "Call Start", price: "1499" },
       { name: "CALL PRO", price: "2999" },

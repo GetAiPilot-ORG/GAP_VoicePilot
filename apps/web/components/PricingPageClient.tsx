@@ -967,6 +967,11 @@ export default function PricingPageClient({
                     </Link>
                   </li>
                   <li>
+                    <Link href="/solutions" className="transition-colors hover:text-black">
+                      Industry Solutions
+                    </Link>
+                  </li>
+                  <li>
                     <Link href="/dashboard" className="transition-colors hover:text-black">
                       Console Dashboard
                     </Link>
