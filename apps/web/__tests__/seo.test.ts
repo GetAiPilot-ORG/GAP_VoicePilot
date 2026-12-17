@@ -106,6 +106,15 @@ test("JSON-LD builders reflect live published plans and safely omit offers when 
   assert.equal(org["@context"], "https://schema.org");
   assert.equal(org["@type"], "Organization");
   assert.equal(org.url, DEFAULT_SITE_URL);
+  assert.equal(org.email, "support@getaipilot.com");
+  assert.equal(org.parentOrganization.url, "https://getaipilot.in/");
+  assert.deepEqual(org.sameAs, [
+    "https://getaipilot.in/",
+    "https://www.linkedin.com/company/getaipilot/",
+    "https://www.youtube.com/@getaipilot",
+    "https://www.instagram.com/getaipilot/",
+  ]);
+  assert.ok(org.sameAs.every((u) => !u.includes("?si=")));
 
   // Safe fallback: no fabricated prices when published plans are empty
   const appNoPlans = buildSoftwareApplicationSchema(DEFAULT_SITE_URL, []);
