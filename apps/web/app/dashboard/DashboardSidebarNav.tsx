@@ -3,7 +3,7 @@
 import React from "react";
 import { usePathname } from "next/navigation";
 import {
-  LucideIcon,
+  AppIcon,
   LayoutDashboard,
   Bot,
   Users,
@@ -24,13 +24,13 @@ import {
   ShieldCheck,
   Lock,
   HelpCircle,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import SidebarNavItem from "@/components/sidebar/SidebarNavItem";
 import SidebarEngineCard from "@/components/sidebar/SidebarEngineCard";
 import { Separator } from "@/components/ui/separator";
 import { ALL_SIDEBAR_MODULES } from "@/lib/sidebarPermissions";
 
-const ICON_MAP: Record<string, LucideIcon> = {
+const ICON_MAP: Record<string, AppIcon> = {
   LayoutDashboard,
   Bot,
   Share2,
@@ -58,7 +58,7 @@ export default function DashboardSidebarNav() {
   const mainNav: Array<{
     name: string;
     href: string;
-    icon: LucideIcon;
+    icon: AppIcon;
     badge?: string;
     badgeVariant?: "live" | "new" | "default";
   }> = ALL_SIDEBAR_MODULES
@@ -74,7 +74,7 @@ export default function DashboardSidebarNav() {
   const systemNav: Array<{
     name: string;
     href: string;
-    icon: LucideIcon;
+    icon: AppIcon;
     badge?: string;
     badgeVariant?: "live" | "new" | "default";
   }> = ALL_SIDEBAR_MODULES

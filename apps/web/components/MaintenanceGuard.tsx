@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { RefreshCw, Mic, PhoneCall, Bot, Clock, BarChart2 } from "lucide-react";
+import { RefreshCw, Mic, PhoneCall, Bot, Clock, BarChart2 } from "@/components/ui/icons";
 
 interface MaintenanceGuardProps {
   children: React.ReactNode;
@@ -85,12 +85,28 @@ export default function MaintenanceGuard({ children, productKey }: MaintenanceGu
 
   useEffect(() => {
     let mounted = true;
-    
-    const checkStatus = async () => {
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000);
+    let activeController: AbortController | null = null;
+    let activeTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
+    const checkStatus = async () => {
+      if (activeController) {
+        activeController.abort();
+      }
+      if (activeTimeoutId) {
+        clearTimeout(activeTimeoutId);
+      }
+
+      const controller = new AbortController();
+      let timedOut = false;
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 8000);
+
+      activeController = controller;
+      activeTimeoutId = timeoutId;
+
+      try {
         const headers = {
           "apikey": SUPABASE_ANON_KEY,
           "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
@@ -101,7 +117,6 @@ export default function MaintenanceGuard({ children, productKey }: MaintenanceGu
           fetch(`${SUPABASE_URL}/rest/v1/system_settings?select=*`, { headers, signal: controller.signal }),
           fetch(`${SUPABASE_URL}/rest/v1/system_products?product_key=eq.${productKey}&select=*`, { headers, signal: controller.signal })
         ]);
-        clearTimeout(timeoutId);
 
         if (!globalRes.ok || !productRes.ok) throw new Error("Failed to fetch maintenance status");
 
@@ -158,9 +173,18 @@ export default function MaintenanceGuard({ children, productKey }: MaintenanceGu
           });
         }
       } catch (error: any) {
-        console.error("Maintenance check failed:", error);
+        if (error?.name === "AbortError") {
+          if (mounted && timedOut) {
+            console.warn("Maintenance check timed out; defaulting to online.");
+          }
+        } else if (mounted) {
+          console.warn("Maintenance check failed:", error);
+        }
         if (mounted) setStatus({ maintenance: false });
       } finally {
+        clearTimeout(timeoutId);
+        if (activeTimeoutId === timeoutId) activeTimeoutId = null;
+        if (activeController === controller) activeController = null;
         if (mounted) {
           setIsRefreshing(false);
         }
@@ -172,6 +196,8 @@ export default function MaintenanceGuard({ children, productKey }: MaintenanceGu
     return () => {
       mounted = false;
       clearInterval(interval);
+      if (activeTimeoutId) clearTimeout(activeTimeoutId);
+      if (activeController) activeController.abort();
     };
   }, [productKey]);
 

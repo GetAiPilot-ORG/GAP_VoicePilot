@@ -26,7 +26,7 @@ import {
   Globe2,
   Loader2,
   ExternalLink,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import {
   checkDemoEligibilityAction,
   triggerOneTimeDemoCallAction,

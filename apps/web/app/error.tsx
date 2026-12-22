@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, Home, LogIn } from "lucide-react";
+import { AlertCircle, RefreshCw, Home, LogIn } from "@/components/ui/icons";
 
 export default function GlobalError({
   error,

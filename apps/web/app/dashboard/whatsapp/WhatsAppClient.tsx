@@ -21,7 +21,7 @@ import {
   Sliders,
   Check,
   ChevronDown
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { useRouter } from "next/navigation";
 
 export interface WhatsAppNumberItem {

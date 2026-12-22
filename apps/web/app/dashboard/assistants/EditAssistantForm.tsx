@@ -11,7 +11,7 @@ import { VOMYRA_CATALOG, VoiceOption } from "@/lib/catalog";
 import { updateAssistantAction, toggleAssistantToolAction, generatePromptAction } from "@/app/actions/assistants";
 import { getConnectorsAction } from "@/app/actions/connectors";
 import { getToolCallingDefaults } from "@/lib/toolCallingDefaults";
-import { Play, Pause, Volume2, Check, Wrench, Sparkles, PhoneCall, Wand2, X, Plus, Trash2, Bot, Cpu, Mic, Settings2, Copy, Share2, CheckCircle2, Settings, ExternalLink, AlertTriangle, Lock, Zap, MessageSquare, Sliders, ArrowRight, RotateCcw, Lightbulb, Bookmark } from "lucide-react";
+import { Play, Pause, Volume2, Check, Wrench, Sparkles, PhoneCall, Wand2, X, Plus, Trash2, Bot, Cpu, Mic, Settings2, Copy, Share2, CheckCircle2, Settings, ExternalLink, AlertTriangle, Lock, Zap, MessageSquare, Sliders, ArrowRight, RotateCcw, Lightbulb, Bookmark } from "@/components/ui/icons";
 import { AgentIntegrationsPermissions } from "@/components/connectors/AgentIntegrationsPermissions";
 import { AssistantToolConfigDrawer, ToolAssignmentConfig } from "@/components/assistants/AssistantToolConfigDrawer";
 

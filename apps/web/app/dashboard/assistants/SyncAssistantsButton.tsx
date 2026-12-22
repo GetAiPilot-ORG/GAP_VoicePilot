@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { RefreshCw, CheckCircle2, CloudDownload } from "lucide-react";
+import { RefreshCw, CheckCircle2, CloudDownload } from "@/components/ui/icons";
 import { syncAssistantsWithVomyraAction } from "@/app/actions/assistants";
 
 export default function SyncAssistantsButton() {

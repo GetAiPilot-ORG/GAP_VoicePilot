@@ -22,7 +22,7 @@ import {
   Activity,
   Fingerprint,
   CreditCard
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { approveKyc, rejectKyc, resetKycStatus } from "@/app/actions/kyc";
 
 interface KycRequestItem {

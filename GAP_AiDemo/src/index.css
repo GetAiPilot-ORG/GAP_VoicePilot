@@ -45,6 +45,7 @@
     --ring: 0 0% 0%;
 
     --radius: 14px;
+    --font-sans: "Geist", system-ui, -apple-system, sans-serif;
   }
 
   .dark {
@@ -84,7 +85,7 @@
     @apply border-hairline;
   }
   body {
-    font-family: var(--font-sans), 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans), "Geist", system-ui, -apple-system, sans-serif;
     font-weight: 400;
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "kern" 1;

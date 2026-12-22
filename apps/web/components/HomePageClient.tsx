@@ -52,7 +52,7 @@ import {
   Terminal,
   X,
   Zap,
-} from "lucide-react";
+} from "@/components/ui/icons";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 

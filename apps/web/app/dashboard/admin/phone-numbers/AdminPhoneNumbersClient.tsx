@@ -22,7 +22,7 @@ import {
   Mail,
   PlusCircle,
   X
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { adminAssignNumberAction, adminReleaseNumberAction } from "@/app/actions/phoneNumbers";
 
 interface PhoneNumberItem {

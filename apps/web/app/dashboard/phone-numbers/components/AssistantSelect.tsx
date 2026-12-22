@@ -9,7 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { Bot, ChevronDown, Check, UserX, Search, Sparkles } from "lucide-react";
+import { Bot, ChevronDown, Check, UserX, Search, Sparkles } from "@/components/ui/icons";
 
 export interface AssistantOption {
   id: string;

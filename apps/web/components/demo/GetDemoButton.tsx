@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/components/ui/icons";
 
 interface GetDemoButtonProps {
   children?: React.ReactNode;

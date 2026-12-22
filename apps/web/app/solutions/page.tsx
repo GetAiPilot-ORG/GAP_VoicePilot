@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Globe2, PhoneCall, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, Globe2, PhoneCall, Sparkles } from "@/components/ui/icons";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SolutionsFooter, SolutionsHeader } from "@/components/seo/SolutionsChrome";
 import { buildBreadcrumbSchema, getCanonicalSiteUrl, SITE_NAME } from "@/lib/seo";

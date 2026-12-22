@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { GAP_CATALOG, VoiceOption } from "@/lib/catalog";
 import { createAssistantAction, generatePromptAction } from "@/app/actions/assistants";
-import { Play, Volume2, Check, Sparkles, Bot, Mic, Cpu, Settings2, Wand2, X, Plus, Trash2, Phone, MessageSquare, PhoneCall, Copy, ExternalLink, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Play, Volume2, Check, Sparkles, Bot, Mic, Cpu, Settings2, Wand2, X, Plus, Trash2, Phone, MessageSquare, PhoneCall, Copy, ExternalLink, CheckCircle2, AlertTriangle } from "@/components/ui/icons";
 import { useRouter } from "next/navigation";
 
 export function CreateAssistantForm() {

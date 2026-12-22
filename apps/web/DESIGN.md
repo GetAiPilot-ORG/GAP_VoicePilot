@@ -126,3 +126,43 @@ Surfaces rely primarily on clean 1px hairline borders (`border border-black/10`)
 - **Don't** use generic gradient text or neon glows.
 - **Don't** add eyebrows or kickers above main display headings.
 - **Don't** mix unstyled browser controls; every input and button must use the pill/rounded design system.
+
+## Sidebar (dashboard scope)
+
+This scoped system describes the implemented dashboard navigation in `components/ui/sidebar.tsx` and `components/sidebar/`. It takes precedence for the sidebar only; the marketing system above remains unchanged. The sidebar supports operators moving between assistants, campaigns, calls, and account administration with quiet, compact navigation.
+
+### Colors
+
+A warm neutral surface (`#f7f7f5`) and neutral gray divider separate the sidebar from the workspace. Selected rows are white with near-black text; ordinary labels and icons use muted neutral gray. Hover adds a faint black tint. Navigation has no colored active stripe, decorative gradient, animated status dot, or LIVE badge. The account menu uses neutral icons and a red sign-out action.
+
+### Typography
+
+Navigation labels use inherited sans-serif type at 13px with 20px line height; selected labels are semibold. Group headings are sentence case, 11px, medium weight. Billing metadata and the account name are 12px; account email is 11px and remaining navigation badges are 10px. The billing balance uses 20px semibold tabular numerals. Branding pairs a 14px bold GAP label with a 12px VoicePilot subtitle.
+
+### Layout
+
+Desktop navigation is fixed to the left edge, 260px expanded or 64px collapsed. Expansion is an explicit button action. The header is 76px tall, navigation scrolls independently, and billing/account controls sit beneath it. Groups use 20px separation, 12px horizontal inset, and rows at least 40px tall. Groups are Workspace, Engagement, Insights, Manage, and Administration; empty groups disappear, permissions filter links, and unmatched registry entries appear under More.
+
+Below the medium breakpoint, navigation becomes a 280px drawer capped at 90vw with a dimmed backdrop and explicit close button. Escape and backdrop interaction dismiss it; keyboard focus stays within the open drawer and returns on close. Desktop width changes take 200ms and are disabled under reduced-motion preferences.
+
+### Elevation & Depth
+
+Selected rows use a fine black ring at 6% opacity and a small shadow (`0 1px 3px rgba(0,0,0,0.08)`). Billing uses a plain border. The mobile drawer and account dropdown carry overlay shadows. Visible keyboard focus uses a neutral two-pixel ring.
+
+### Shapes
+
+Navigation and icon controls use modest rounded corners. The white billing panel has slightly larger rounded corners; the account avatar is circular. These compact shapes are scoped exceptions to the marketing pill and large-card treatment.
+
+### Components
+
+- **Header:** Existing logo, two-line product name, and labeled collapse control. The collapsed rail shows an expand control.
+- **Navigation:** Consistent 18px line icons with 1.7 stroke width; collapsed rows retain accessible names and native title tooltips. Current routes expose `aria-current="page"`; nested routes select their parent destination.
+- **Billing:** Plain linked plan and calling-minute summary, hidden when collapsed. Unknown data uses “Plan & usage” and an em dash; mobile billing navigation closes the drawer. No promotional headline, decorative engine graphic, or upgrade button.
+- **Account:** Initials avatar, name, email, and dropdown indicator. The menu contains billing, API/webhooks, conditional administration, and sign out. Collapsed mode retains the avatar and accessible menu name.
+
+### Do's and Don'ts
+
+- Do preserve the neutral hierarchy, grouped navigation, explicit controls, and permission-aware links.
+- Do keep billing and account information factual and compact.
+- Don't carry marketing poster colors, oversized pill controls, glows, or decorative live indicators into sidebar navigation.
+- Don't apply this sidebar-specific treatment as a replacement for the marketing design system.

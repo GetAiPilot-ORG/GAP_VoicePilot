@@ -25,7 +25,7 @@ import {
   ChevronDown,
   ExternalLink,
   MessageSquare
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { triggerTestCallAction, fetchCallerNumbersAction, fetchWhatsAppNumbersAction, simulateWebAgentResponseAction } from "@/app/actions/calls";
 import { getWhatsAppVoiceStatusAction } from "@/app/actions/adminSidebarPermissions";
 

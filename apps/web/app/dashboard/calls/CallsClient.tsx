@@ -34,7 +34,7 @@ import {
   Tag,
   HelpCircle,
   PhoneOff
-} from "lucide-react";
+} from "@/components/ui/icons";
 import AssistantTestModal from "@/components/AssistantTestModal";
 import { fetchCallDetailsAction, fetchCallRecordingAction } from "@/app/actions/calls";
 

@@ -16,7 +16,7 @@ import {
   ArrowRight,
   Send,
   AlertCircle
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { submitDemoInquiry } from "@/app/actions/demo";
 import { PrimaryButton } from "@/components/ui/primary-button";
 
