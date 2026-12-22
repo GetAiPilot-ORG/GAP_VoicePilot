@@ -20,6 +20,9 @@ import {
   ChevronDown,
   SlidersHorizontal,
   FileText,
+  ArrowUpRight,
+  Sparkles,
+  MessageCircle,
 } from "lucide-react";
 import {
   DEMO_COUNTRY_CODES,
@@ -58,6 +61,13 @@ interface ActiveCallConfirmation {
 
 const DEMO_CALLER_DISPLAY = "080-3700-6328";
 const DEMO_MAX_SECONDS = 60;
+const VOICEPILOT_SITE_URL = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_MAIN_SITE_URL || "https://voice.getaipilot.online"
+)
+  .trim()
+  .replace(/\/+$/, "");
+const GETAIPILOT_SITE_URL = "https://getaipilot.in";
 
 function formatDisplayPhone(rawPhone: string): string {
   const cleaned = rawPhone.replace(/[^\d+]/g, "");
@@ -458,7 +468,7 @@ export function AiDemoLandingClient() {
 
         if (res.phoneUsed || res.demoEligible === false) {
           setBannerError(
-            res.error || "A free demo call has already been used for this mobile number."
+            res.error || "All 3 free demo calls have already been used for this mobile number."
           );
           setStatus("already_used");
           submitLockRef.current = false;
@@ -499,17 +509,17 @@ export function AiDemoLandingClient() {
   return (
     <div className="min-h-screen bg-[#f7f6f0] text-black font-sans selection:bg-block-lime selection:text-black">
       {/* Focused Distraction-Free Brand Bar (Zero Main Website Navigation & Zero Login) */}
-      <header className="sticky top-2 z-40 mx-auto w-full max-w-[1280px] px-4 sm:px-8">
-        <div className="flex h-16 items-center justify-between rounded-full border border-white/75 bg-white/85 px-4 py-2 shadow-[0_10px_35px_rgba(0,0,0,0.06)] backdrop-blur-2xl ring-1 ring-black/5">
-          <div className="flex items-center gap-2.5 shrink-0">
+      <header className="sticky top-1.5 sm:top-2 z-40 mx-auto w-full max-w-[1280px] px-3 sm:px-8">
+        <div className="flex h-12 sm:h-16 items-center justify-between rounded-full border border-white/75 bg-white/85 px-3.5 sm:px-4 py-1.5 sm:py-2 shadow-[0_10px_35px_rgba(0,0,0,0.06)] backdrop-blur-2xl ring-1 ring-black/5">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <img
               src="/logo.png"
               alt="GAP VoicePilot Logo"
               width={36}
               height={36}
-              className="h-9 w-9 object-contain"
+              className="h-7 w-7 sm:h-9 sm:w-9 object-contain"
             />
-            <span className="text-lg sm:text-xl font-extrabold tracking-tight text-black flex items-center gap-1">
+            <span className="text-base sm:text-xl font-extrabold tracking-tight text-black flex items-center gap-1">
               <span>GAP</span>
               <span className="font-array font-bold text-[#ff4b2f]">VoicePilot</span>
             </span>
@@ -517,68 +527,46 @@ export function AiDemoLandingClient() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1280px] px-4 sm:px-8 pt-8 sm:pt-12 pb-16">
+      <main className="mx-auto max-w-[1280px] px-3 sm:px-8 pt-2.5 sm:pt-8 pb-6 sm:pb-10">
         {/* Dedicated Conversion Registration Form */}
         <section className="mx-auto max-w-2xl">
           <div id="ai-demo-form" ref={formCardRef} className="w-full scroll-mt-24">
-            <div className="rounded-[28px] border border-black/10 bg-white p-6 sm:p-8 lg:p-9 shadow-[0_20px_60px_rgba(0,0,0,0.06)]">
-              <div className="flex items-start justify-between gap-3 border-b border-black/8 pb-5 mb-6">
+            <div className="rounded-[22px] sm:rounded-[24px] border border-black/10 bg-white p-3.5 sm:p-6 shadow-[0_20px_60px_rgba(0,0,0,0.06)]">
+              <div className="flex items-center justify-between gap-2 sm:gap-3 border-b border-black/8 pb-2.5 sm:pb-3.5 mb-2.5 sm:mb-4">
                 <div className="min-w-0">
-                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-black">
+                  <h2 className="text-base sm:text-xl font-bold tracking-tight text-black">
                     Get My Free AI Demo
                   </h2>
-                  <p className="mt-1 text-xs sm:text-sm text-black/65">
-                    No account needed. 1 free personalized 60-second phone call per mobile number.
-                  </p>
+                  {status !== "initiated" && (
+                    <p className="mt-0.5 text-[11px] sm:text-xs text-black/65">
+                      No account needed. Up to 3 free 60-second calls per mobile number.
+                    </p>
+                  )}
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#f7f6f0] border border-black/10 px-3 py-1 font-mono text-xs font-semibold text-black/80">
-                  <Clock className="h-3.5 w-3.5 text-[#ff4b2f]" />
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#f7f6f0] border border-black/10 px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold text-black/80">
+                  <Clock className="h-3 w-3 text-[#ff4b2f]" />
                   60s FREE
                 </span>
               </div>
 
               {/* STATE: Dedicated Confirmation State (Zero redirects to main website) */}
               {status === "initiated" && confirmation && (
-                <div className="py-4 space-y-6" role="status" aria-live="polite">
-                  <div className="rounded-[24px] bg-[#f7f6f0] border border-black/10 p-6 text-center space-y-4">
-                    <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
-                      {!callEnded && (
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#ff4b2f] opacity-25" />
-                      )}
-                      <div
-                        className={`relative flex h-14 w-14 items-center justify-center rounded-full text-white ${
-                          callEnded ? "bg-emerald-600" : "bg-[#ff4b2f]"
-                        }`}
-                      >
-                        {callEnded ? (
-                          <CheckCircle2 className="h-7 w-7" />
-                        ) : (
-                          <PhoneCall className="h-6 w-6" />
-                        )}
-                      </div>
-                    </div>
+                <div className="py-2 space-y-3.5" role="status" aria-live="polite">
+                  {!callEnded ? (
+                    <>
+                      <div className="rounded-[24px] bg-[#f7f6f0] border border-black/10 p-6 text-center space-y-4">
+                        <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#ff4b2f] opacity-25" />
+                          <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#ff4b2f] text-white">
+                            <PhoneCall className="h-6 w-6" />
+                          </div>
+                        </div>
 
-                    <div className="space-y-1.5">
-                      <h3 className="text-xl sm:text-2xl font-bold text-black">
-                        {callEnded
-                          ? "Your AI Demo Call Is Complete"
-                          : "Your Personalized Demo Call Is Being Initiated"}
-                      </h3>
-                      <p className="text-sm text-black/75">
-                        {callEnded ? (
-                          <>
-                            Thank you,{" "}
-                            <span className="font-semibold text-black">
-                              {confirmation.customer_name}
-                            </span>
-                            . Your 60-second personalized demo for{" "}
-                            <span className="font-semibold text-black">
-                              {confirmation.business_name}
-                            </span>{" "}
-                            has concluded.
-                          </>
-                        ) : (
-                          <>
+                        <div className="space-y-1.5">
+                          <h3 className="text-xl sm:text-2xl font-bold text-black">
+                            Your Personalized Demo Call Is Being Initiated
+                          </h3>
+                          <p className="text-sm text-black/75">
                             Dialing{" "}
                             <span className="font-mono font-bold text-black">
                               {formatDisplayPhone(confirmation.phone)}
@@ -588,60 +576,181 @@ export function AiDemoLandingClient() {
                               {DEMO_CALLER_DISPLAY}
                             </span>
                             . Please answer when your phone rings.
-                          </>
-                        )}
-                      </p>
+                          </p>
+                        </div>
+
+                        <div className="inline-flex items-center gap-2 rounded-full bg-white border border-black/10 px-4 py-1.5 font-mono text-xs font-bold text-black">
+                          <Clock className="h-3.5 w-3.5 text-[#ff4b2f]" />
+                          <span>Call duration cap: {secondsRemaining}s remaining</span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 text-left">
+                          <div className="rounded-2xl bg-white border border-black/8 p-3">
+                            <p className="font-mono text-xs uppercase tracking-wider text-black/50">
+                              Business
+                            </p>
+                            <p className="mt-0.5 text-sm font-bold text-black truncate">
+                              {confirmation.business_name}
+                            </p>
+                          </div>
+                          <div className="rounded-2xl bg-white border border-black/8 p-3">
+                            <p className="font-mono text-xs uppercase tracking-wider text-black/50">
+                              Industry Niche
+                            </p>
+                            <p className="mt-0.5 text-sm font-bold text-[#d93620] truncate">
+                              {confirmation.niche}
+                            </p>
+                          </div>
+                          <div className="rounded-2xl bg-white border border-black/8 p-3">
+                            <p className="font-mono text-xs uppercase tracking-wider text-black/50">
+                              Primary Goal
+                            </p>
+                            <p className="mt-0.5 text-sm font-bold text-black truncate">
+                              {confirmation.goal}
+                            </p>
+                          </div>
+                          <div className="rounded-2xl bg-white border border-black/8 p-3">
+                            <p className="font-mono text-xs uppercase tracking-wider text-black/50">
+                              Language
+                            </p>
+                            <p className="mt-0.5 text-sm font-bold text-black">
+                              {confirmation.language}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl bg-block-lime/55 border border-black/10 p-4 text-xs sm:text-sm text-black/85 leading-relaxed">
+                        <span className="font-bold text-black">During the call:</span> Test the AI like
+                        a real customer of{" "}
+                        <span className="font-semibold">{confirmation.business_name}</span> — ask about
+                        services, pricing, or booking a slot.
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-2.5 sm:space-y-3">
+                      {/* Compact Completion Summary Banner */}
+                      <div className="rounded-[18px] sm:rounded-[20px] bg-[#f7f6f0] border border-black/10 p-3 sm:p-4 space-y-2 sm:space-y-3">
+                        <div className="flex items-center gap-2.5 sm:gap-3">
+                          <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                            <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-sm sm:text-lg font-bold text-black leading-tight">
+                              Your AI Demo Call Is Complete
+                            </h3>
+                            <p className="text-[11px] sm:text-sm text-black/75 truncate">
+                              Thank you,{" "}
+                              <span className="font-semibold text-black">
+                                {confirmation.customer_name}
+                              </span>{" "}
+                              — 60s demo for{" "}
+                              <span className="font-semibold text-black">
+                                {confirmation.business_name}
+                              </span>{" "}
+                              concluded.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 text-[10px] sm:text-[11px] font-medium">
+                          <span className="rounded-full bg-white border border-black/10 px-2 py-0.5 sm:px-2.5 sm:py-1 text-black">
+                            <span className="text-black/50">Niche:</span>{" "}
+                            <span className="font-bold text-[#d93620]">{confirmation.niche}</span>
+                          </span>
+                          <span className="rounded-full bg-white border border-black/10 px-2 py-0.5 sm:px-2.5 sm:py-1 text-black">
+                            <span className="text-black/50">Goal:</span>{" "}
+                            <span className="font-bold">{confirmation.goal}</span>
+                          </span>
+                          <span className="rounded-full bg-white border border-black/10 px-2 py-0.5 sm:px-2.5 sm:py-1 text-black">
+                            <span className="text-black/50">Lang:</span>{" "}
+                            <span className="font-bold">{confirmation.language}</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Primary Platform: GAP VoicePilot */}
+                      <div className="rounded-[18px] sm:rounded-[20px] bg-black text-white p-3.5 sm:p-5 space-y-2 sm:space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+                          <h4 className="text-sm sm:text-lg font-bold text-white leading-snug">
+                            Build &amp; Launch Your Own AI Voice Agent
+                          </h4>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-block-lime">
+                            <Sparkles className="h-3 w-3" />
+                            GAP VoicePilot
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] sm:text-xs text-white/80 leading-relaxed">
+                          Create 24/7 Hindi, English &amp; Hinglish AI voice agents, run outbound
+                          campaigns, and connect your CRM on{" "}
+                          <span className="font-semibold text-white">voice.getaipilot.online</span>.
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                          <a
+                            href={GETAIPILOT_SITE_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#ff4b2f] hover:bg-[#e63e24] px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold text-white transition-colors"
+                          >
+                            <span>Explore GetAiPilot</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                          <a
+                            href={`${VOICEPILOT_SITE_URL}/pricing`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-white transition-colors"
+                          >
+                            <span>View Pricing</span>
+                            <ArrowUpRight className="h-3 w-3" />
+                          </a>
+                          <a
+                            href={`${VOICEPILOT_SITE_URL}/signup`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full border border-white/25 hover:bg-white/10 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-white transition-colors"
+                          >
+                            <span>Create Account</span>
+                            <ArrowUpRight className="h-3 w-3" />
+                          </a>
+                        </div>
+                      </div>
+
+                      {/* Support Section */}
+                      <div className="rounded-[16px] sm:rounded-[18px] bg-block-lime/45 border border-black/10 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+                        <div>
+                          <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-black/60">
+                            Need Support?
+                          </p>
+                          <p className="text-[11px] sm:text-sm text-black/80 mt-0.5 leading-snug">
+                            Questions or want custom AI setup? Call or message our support team directly.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                          <a
+                            href={`https://wa.me/917777891004?text=${encodeURIComponent(
+                              `Hi! I just tried the AI Voice Demo for ${confirmation.business_name} (${confirmation.niche}) and would like to know more about GetAiPilot & VoicePilot.`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold text-white transition-colors"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>WhatsApp Support</span>
+                          </a>
+                          <a
+                            href="tel:+917777891004"
+                            className="inline-flex w-fit items-center gap-1.5 rounded-full bg-black hover:bg-black/85 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold text-white transition-colors"
+                          >
+                            <Phone className="h-3.5 w-3.5" />
+                            <span>+91 77778 91004</span>
+                          </a>
+                        </div>
+                      </div>
                     </div>
-
-                    {!callEnded && (
-                      <div className="inline-flex items-center gap-2 rounded-full bg-white border border-black/10 px-4 py-1.5 font-mono text-xs font-bold text-black">
-                        <Clock className="h-3.5 w-3.5 text-[#ff4b2f]" />
-                        <span>Call duration cap: {secondsRemaining}s remaining</span>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 text-left">
-                      <div className="rounded-2xl bg-white border border-black/8 p-3">
-                        <p className="font-mono text-xs uppercase tracking-wider text-black/50">
-                          Business
-                        </p>
-                        <p className="mt-0.5 text-sm font-bold text-black truncate">
-                          {confirmation.business_name}
-                        </p>
-                      </div>
-                      <div className="rounded-2xl bg-white border border-black/8 p-3">
-                        <p className="font-mono text-xs uppercase tracking-wider text-black/50">
-                          Industry Niche
-                        </p>
-                        <p className="mt-0.5 text-sm font-bold text-[#d93620] truncate">
-                          {confirmation.niche}
-                        </p>
-                      </div>
-                      <div className="rounded-2xl bg-white border border-black/8 p-3">
-                        <p className="font-mono text-xs uppercase tracking-wider text-black/50">
-                          Primary Goal
-                        </p>
-                        <p className="mt-0.5 text-sm font-bold text-black truncate">
-                          {confirmation.goal}
-                        </p>
-                      </div>
-                      <div className="rounded-2xl bg-white border border-black/8 p-3">
-                        <p className="font-mono text-xs uppercase tracking-wider text-black/50">
-                          Language
-                        </p>
-                        <p className="mt-0.5 text-sm font-bold text-black">
-                          {confirmation.language}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl bg-block-lime/55 border border-black/10 p-4 text-xs sm:text-sm text-black/85 leading-relaxed">
-                    <span className="font-bold text-black">During the call:</span> Test the AI like
-                    a real customer of{" "}
-                    <span className="font-semibold">{confirmation.business_name}</span> — ask about
-                    services, pricing, or booking a slot.
-                  </div>
+                  )}
                 </div>
               )}
 
@@ -683,10 +792,10 @@ export function AiDemoLandingClient() {
                     </div>
                     <div className="space-y-1.5">
                       <h3 className="text-base font-bold text-black">
-                        This mobile number has already received its free AI demo
+                        This mobile number has already used all 3 free AI demos
                       </h3>
                       <p className="text-xs sm:text-sm text-black/70 leading-relaxed">
-                        Each mobile number is eligible for one free 60-second personalized AI demo
+                        Each mobile number is eligible for up to 3 free 60-second personalized AI demos
                         call across all browsers and devices.
                       </p>
                     </div>
@@ -1227,7 +1336,7 @@ export function AiDemoLandingClient() {
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <ShieldCheck className="h-3.5 w-3.5 text-[#d93620]" />
-                        1 free demo per mobile number
+                        Up to 3 free demos per mobile number (60s each)
                       </span>
                       <span className="font-mono text-black/75">
                         Caller: {DEMO_CALLER_DISPLAY}

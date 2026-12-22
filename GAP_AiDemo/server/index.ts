@@ -21,6 +21,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(express.json());
 
+const MAX_CALLS_PER_NUMBER = 3;
+const DEMO_MAX_DURATION_SECONDS = 60;
+
 app.post("/api/demo/eligibility", async (req, res) => {
   try {
     const { country_code, phone_number } = req.body || {};
@@ -38,7 +41,7 @@ app.post("/api/demo/eligibility", async (req, res) => {
     }
 
     const adminClient = await getAdminClient();
-    const { data: existingCall, error: dbErr } = await adminClient
+    const { data: existingCalls, error: dbErr } = await adminClient
       .from("voice_demo_calls")
       .select("id, status, call_id, created_at")
       .eq("phone_number", normalized.e164)
@@ -49,9 +52,7 @@ app.post("/api/demo/eligibility", async (req, res) => {
         "completed",
         "needs_reconciliation",
       ])
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .order("created_at", { ascending: false });
 
     if (dbErr) {
       console.warn("[eligibility] Query failed:", dbErr.message);
@@ -62,14 +63,40 @@ app.post("/api/demo/eligibility", async (req, res) => {
       });
     }
 
-    if (existingCall) {
+    const calls = existingCalls || [];
+    const reconciliationCall = calls.find(
+      (c) => c.status === "needs_reconciliation"
+    );
+    if (reconciliationCall) {
       return res.json({
         isEligible: false,
-        reason: classifyExistingDemoCallReason(existingCall),
+        reason: "reconciliation_pending",
       });
     }
 
-    return res.json({ isEligible: true });
+    const latestCall = calls[0];
+    if (
+      latestCall &&
+      classifyExistingDemoCallReason(latestCall) === "call_active"
+    ) {
+      return res.json({
+        isEligible: false,
+        reason: "call_active",
+      });
+    }
+
+    if (calls.length >= MAX_CALLS_PER_NUMBER) {
+      return res.json({
+        isEligible: false,
+        reason: "already_used",
+      });
+    }
+
+    return res.json({
+      isEligible: true,
+      remainingCalls: MAX_CALLS_PER_NUMBER - calls.length,
+      maxCalls: MAX_CALLS_PER_NUMBER,
+    });
   } catch (err: any) {
     console.error("eligibility error:", err?.message || "Unknown error");
     return res.json({
@@ -139,7 +166,8 @@ app.post("/api/demo/call", async (req, res) => {
             p_assistant_id: demoAssistantId,
             p_max_concurrent: maxConcurrent,
             p_active_window_seconds: 90,
-            p_max_duration_seconds: 60,
+            p_max_duration_seconds: DEMO_MAX_DURATION_SECONDS,
+            p_max_calls_per_phone: MAX_CALLS_PER_NUMBER,
           }
         );
 
