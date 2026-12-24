@@ -99,6 +99,16 @@ callRouter.post('/', requireMinCredits(1.0), async (req, res) => {
       throw providerErr;
     }
 
+    const initiatedCallId = extractProviderCallId(callResponse);
+    if (initiatedCallId) {
+      await persistInitiatedCallLog({
+        workspaceId: resolvedWorkspaceId,
+        providerCallId: initiatedCallId,
+        customerNumber: targetCustomerNumber,
+        assistantId: realVomyraAssistantId,
+      });
+    }
+
     res.status(201).json({
       success: true,
       data: callResponse
@@ -182,6 +192,15 @@ callRouter.post('/whatsapp', requireMinCredits(1.0), async (req, res) => {
       throw new Error(cleanMsg || 'Failed to dispatch WhatsApp call');
     }
 
+    const waCallId = extractProviderCallId(waCallResponse);
+    if (waCallId) {
+      await persistInitiatedCallLog({
+        workspaceId: resolvedWorkspaceId,
+        providerCallId: waCallId,
+        customerNumber: targetCustomerNumber,
+      });
+    }
+
     res.status(201).json({
       success: true,
       data: waCallResponse
@@ -192,10 +211,100 @@ callRouter.post('/whatsapp', requireMinCredits(1.0), async (req, res) => {
   }
 });
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function extractProviderCallId(response: any): string | null {
+  const id = response?.call_id || response?.id || response?.data?.call_id || response?.data?.id;
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
+}
+
+export async function persistInitiatedCallLog(
+  params: {
+    workspaceId: string;
+    providerCallId: string;
+    customerNumber?: string;
+    assistantId?: string;
+  },
+  db: any = supabase
+): Promise<void> {
+  try {
+    await db
+      .from('call_logs')
+      .upsert(
+        {
+          workspace_id: params.workspaceId,
+          provider_call_id: params.providerCallId,
+          customer_number: params.customerNumber || null,
+          assistant_id: params.assistantId || null,
+          status: 'initiated',
+        },
+        { onConflict: 'provider_call_id' }
+      );
+  } catch (err: any) {
+    console.warn('[API /calls] call_logs persist warning:', err?.message || err);
+  }
+}
+
+export async function verifyCallOwnership(
+  callId: string,
+  workspaceId: string,
+  userId?: string,
+  db: any = supabase
+): Promise<boolean> {
+  if (!callId || !workspaceId) return false;
+  const { data: byProviderId } = await db
+    .from('call_logs')
+    .select('id')
+    .eq('provider_call_id', callId)
+    .eq('workspace_id', workspaceId)
+    .maybeSingle();
+  if (byProviderId) return true;
+
+  if (UUID_RE.test(callId)) {
+    const { data: byId } = await db
+      .from('call_logs')
+      .select('id')
+      .eq('id', callId)
+      .eq('workspace_id', workspaceId)
+      .maybeSingle();
+    if (byId) return true;
+  }
+
+  if (userId) {
+    const { data: demoByCallId } = await db
+      .from('voice_demo_calls')
+      .select('id')
+      .eq('call_id', callId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (demoByCallId) return true;
+
+    if (UUID_RE.test(callId)) {
+      const { data: demoById } = await db
+        .from('voice_demo_calls')
+        .select('id')
+        .eq('id', callId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (demoById) return true;
+    }
+  }
+  return false;
+}
+
 // GET /api/v1/calls/:id - Get Call Details
 callRouter.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const workspaceId = (req as any).workspaceId as string;
+    const userId = (req as any).user?.id as string | undefined;
+    if (!workspaceId) {
+      return res.status(401).json({ success: false, error: 'workspaceId is required' });
+    }
+    const ownsCall = await verifyCallOwnership(id, workspaceId, userId);
+    if (!ownsCall) {
+      return res.status(404).json({ success: false, error: 'Call not found' });
+    }
     const call = await voiceProvider.getCall(id);
     res.json({ success: true, data: call });
   } catch (error: any) {
@@ -207,6 +316,15 @@ callRouter.get('/:id', async (req, res) => {
 callRouter.get('/:id/transcript', async (req, res) => {
   try {
     const { id } = req.params;
+    const workspaceId = (req as any).workspaceId as string;
+    const userId = (req as any).user?.id as string | undefined;
+    if (!workspaceId) {
+      return res.status(401).json({ success: false, error: 'workspaceId is required' });
+    }
+    const ownsCall = await verifyCallOwnership(id, workspaceId, userId);
+    if (!ownsCall) {
+      return res.status(404).json({ success: false, error: 'Call not found' });
+    }
     const transcript = await voiceProvider.getCallTranscript(id);
     res.json({ success: true, data: transcript });
   } catch (error: any) {
