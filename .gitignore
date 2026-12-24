@@ -4,9 +4,7 @@ node_modules
 .pnp.js
 
 # Local Environment Secret Files
-.env
 .env*.local
-.env.local
 .env.development.local
 .env.test.local
 .env.production.local
@@ -36,7 +34,7 @@ yarn-error.log*
 .DS_Store
 *.pem
 .antigravity/
-.vscode/
 .idea/
 .oauth_token_store.json
 .zapier_subscriptions.json
+config.bat

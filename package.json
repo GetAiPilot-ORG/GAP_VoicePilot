@@ -2,9 +2,9 @@
   "name": "temp",
   "private": true,
   "scripts": {
-    "build": "turbo run build",
+    "build": "node init && turbo run build",
     "rebuild": "npm run build && pm2 startOrRestart ecosystem.config.js --env production --update-env",
-    "dev": "turbo run dev",
+    "dev": "node init && turbo run dev",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types"
