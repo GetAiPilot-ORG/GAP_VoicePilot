@@ -20,7 +20,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { launchBatchCampaignAction } from "@/app/actions/campaigns";
 
 export interface CampaignJob {

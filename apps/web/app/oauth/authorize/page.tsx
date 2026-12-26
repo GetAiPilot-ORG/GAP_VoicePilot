@@ -2,7 +2,7 @@
 
 import React, { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { ShieldCheck, ArrowRight, Zap, CheckCircle2, AlertCircle, Lock } from "lucide-react";
+import { ShieldCheck, ArrowRight, Zap, CheckCircle2, AlertCircle, Lock } from "@/components/ui/icons";
 import { createClient } from "@/utils/supabase/client";
 
 function OAuthAuthorizeContent() {

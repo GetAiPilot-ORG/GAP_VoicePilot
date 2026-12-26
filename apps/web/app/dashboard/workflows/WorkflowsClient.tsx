@@ -11,7 +11,7 @@ import {
   X,
   Zap,
   Sparkles
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

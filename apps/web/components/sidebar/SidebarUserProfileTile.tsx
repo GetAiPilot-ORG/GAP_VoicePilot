@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ChevronsUpDown, CreditCard, LogOut, Settings, ShieldCheck } from "lucide-react";
+import { ChevronsUpDown, CreditCard, LogOut, Settings, ShieldCheck } from "@/components/ui/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,20 +34,20 @@ export function SidebarUserProfileTile({
   onMobileClose,
 }: SidebarUserProfileTileProps) {
   return (
-    <div className="w-full border-t border-neutral-200/80 p-2">
+    <div className="w-full border-t border-neutral-200 px-3 py-2.5">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild className="w-full">
           <button
             type="button"
-            className="flex min-h-[46px] w-full items-center rounded-xl p-1.5 transition-colors hover:bg-neutral-100"
+            aria-label={`Account menu for ${userProfile.name}`}
+            className="flex min-h-[46px] w-full items-center gap-0 rounded-md p-1.5 transition-colors hover:bg-neutral-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
           >
             <div className="relative shrink-0">
               <Avatar className="h-9 w-9 border border-neutral-200 bg-neutral-100">
-                <AvatarFallback className="bg-neutral-900 text-white font-bold text-xs">
+                <AvatarFallback className="bg-neutral-200 text-neutral-700 font-semibold text-xs">
                   {userProfile.initials || "GV"}
                 </AvatarFallback>
               </Avatar>
-              <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
             </div>
 
             {!isCollapsed && (
@@ -57,11 +57,7 @@ export function SidebarUserProfileTile({
                     <span className="font-semibold text-xs text-neutral-900 truncate">
                       {userProfile.name}
                     </span>
-                    {userProfile.planName && (
-                      <span className="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[8px] font-extrabold uppercase tracking-wider bg-gradient-to-r from-indigo-50 to-purple-50 text-indigo-600 border border-indigo-100 shadow-sm">
-                        {userProfile.planName}
-                      </span>
-                    )}
+
                   </div>
                   <span className="text-[11px] text-neutral-500 truncate">
                     {userProfile.email}
@@ -72,10 +68,10 @@ export function SidebarUserProfileTile({
             )}
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent sideOffset={8} align="start" className="w-56 bg-white border border-neutral-200 text-neutral-900 shadow-lg">
+        <DropdownMenuContent onEscapeKeyDown={(event) => event.stopPropagation()} sideOffset={8} align="start" className="w-56 bg-white border border-neutral-200 text-neutral-900 shadow-lg">
           <div className="flex items-center gap-3 p-2.5 border-b border-neutral-100">
             <Avatar className="h-9 w-9 border border-neutral-200">
-              <AvatarFallback className="bg-neutral-900 text-white font-bold text-xs">
+              <AvatarFallback className="bg-neutral-200 text-neutral-700 font-semibold text-xs">
                 {userProfile.initials || "GV"}
               </AvatarFallback>
             </Avatar>
@@ -85,7 +81,7 @@ export function SidebarUserProfileTile({
                   {userProfile.name}
                 </span>
                 {userProfile.planName && (
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-emerald-100 text-emerald-800 border border-emerald-300/80">
+                  <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-neutral-100 text-neutral-600">
                     {userProfile.planName}
                   </span>
                 )}
@@ -113,7 +109,7 @@ export function SidebarUserProfileTile({
           {userProfile.isAdmin && (
             <DropdownMenuItem asChild className="flex items-center gap-2.5 cursor-pointer text-xs font-medium p-2.5">
               <Link href="/dashboard/admin/kyc" onClick={onMobileClose}>
-                <ShieldCheck className="h-4 w-4 text-[#ff4b2f]" /> Admin Portal
+                <ShieldCheck className="h-4 w-4 text-neutral-700" /> Admin Portal
               </Link>
             </DropdownMenuItem>
           )}

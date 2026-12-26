@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Zap } from "lucide-react";
+import { Zap } from "@/components/ui/icons";
 import { getBillingDataAction } from "@/app/actions/billing";
 
 export default function HeaderBalanceBadge() {
@@ -37,28 +37,30 @@ export default function HeaderBalanceBadge() {
   }, []);
 
   return (
-    <Link 
+    <Link
       href="/dashboard/billing"
-      title={isExpired ? "Plan expired. Click to renew!" : "View Plans & Billing"}
-      className={`inline-flex h-[38px] items-center gap-2 px-3.5 rounded-xl border text-xs font-semibold transition-all shadow-2xs hover:shadow-xs group cursor-pointer ${
+      title={isExpired ? "Plan expired. Click to renew" : "View plans & billing"}
+      className={`inline-flex h-9 items-center gap-2 px-3 rounded-[10px] border text-[13px] transition-colors group cursor-pointer ${
         isExpired
-          ? "bg-rose-50 hover:bg-rose-100/90 border-rose-200 text-rose-950"
-          : "bg-purple-50 hover:bg-purple-100/90 border-purple-200/80 text-purple-950"
+          ? "bg-rose-50/70 hover:bg-rose-50 border-rose-200/80 text-rose-900"
+          : "bg-white hover:bg-[#f8f9fa] border-black/[0.08] hover:border-black/15 text-neutral-900"
       }`}
     >
-      <span className={`w-4.5 h-4.5 rounded-full flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform ${
-        isExpired ? "bg-rose-600 text-white" : "bg-purple-600 text-white"
-      }`}>
-        <Zap className="w-2.5 h-2.5 fill-current" />
-      </span>
-      <span className="tracking-tight text-neutral-800 text-xs flex items-center gap-1.5">
-        <span>Balance:</span>
-        <strong className={`font-mono font-bold ml-0.5 ${isExpired ? "text-rose-950" : "text-purple-950"}`}>
-          {balance === null ? "..." : `${balance.toLocaleString()} Mins`}
-        </strong>
+      <Zap
+        className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+          isExpired ? "text-rose-600" : "text-neutral-400 group-hover:text-black"
+        }`}
+      />
+      <span className="flex items-center gap-1.5 whitespace-nowrap">
+        <span className={isExpired ? "text-rose-700 font-medium" : "text-neutral-500 font-normal"}>
+          Balance
+        </span>
+        <span className="tabular-nums font-semibold tracking-tight text-black">
+          {balance === null ? "—" : `${balance.toLocaleString()} min`}
+        </span>
         {isExpired && (
-          <span className="px-1.5 py-0.5 rounded-md bg-rose-200/80 text-rose-900 text-[10px] font-bold uppercase tracking-wider">
-            Plan Expired
+          <span className="ml-0.5 px-1.5 py-0.5 rounded-[5px] bg-rose-100 text-rose-800 text-[10px] font-semibold uppercase tracking-wider">
+            Expired
           </span>
         )}
       </span>

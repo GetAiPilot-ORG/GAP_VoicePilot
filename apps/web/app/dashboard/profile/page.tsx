@@ -4,7 +4,7 @@ import { verifyRouteAccess } from "@/app/actions/adminSidebarPermissions";
 import { getBillingDataAction } from "@/app/actions/billing";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { PhoneCall, Fingerprint, Crown, Calendar, Zap } from "lucide-react";
+import { PhoneCall, Fingerprint, Crown, Calendar, Zap } from "@/components/ui/icons";
 
 export const metadata = {
   title: "Profile | GAP Voice Pilot",

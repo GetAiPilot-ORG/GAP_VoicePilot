@@ -12,13 +12,13 @@ colors:
   block-navy: "#0c192c"
 typography:
   display:
-    fontFamily: "var(--font-space-grotesk), Inter, sans-serif"
+    fontFamily: "var(--font-sans), Geist, system-ui, sans-serif"
     fontSize: "clamp(2.75rem, 6.5vw, 5.5rem)"
     fontWeight: 340
     lineHeight: 0.94
     letterSpacing: "-0.035em"
   body:
-    fontFamily: "Inter, sans-serif"
+    fontFamily: "var(--font-sans), Geist, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.6
@@ -76,9 +76,9 @@ The color system uses a high-contrast base grounded by stark white and deep blac
 
 ## Typography
 
-**Display Font:** Space Grotesk / System Display
-**Body Font:** Inter / System Sans
-**Label / Mono Font:** JetBrains Mono / System Monospace
+**Display Font:** Geist / Instrument Serif (editorial accents)
+**Body Font:** Geist
+**Label / Mono Font:** Geist Mono
 
 ### Hierarchy
 - **Display** (340 weight, clamp 2.75rem - 5.5rem, 0.94 line-height, -0.035em tracking): Primary hero headlines.

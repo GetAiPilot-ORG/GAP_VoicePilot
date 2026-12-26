@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 export interface ComboboxItem {

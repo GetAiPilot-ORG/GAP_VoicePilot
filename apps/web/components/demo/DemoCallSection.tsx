@@ -21,7 +21,7 @@ import {
   User as UserIcon,
   Target,
   Globe2,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { checkDemoEligibilityAction, triggerOneTimeDemoCallAction } from "@/app/actions/demoCall";
 import {
   DEMO_NICHE_PRESETS,

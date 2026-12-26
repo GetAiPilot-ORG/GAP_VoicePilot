@@ -15,7 +15,7 @@ import {
   Signal,
   TimerReset,
   XCircle,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import Link from "next/link";
 import { AnalyticsChart } from "@/components/dashboard/AnalyticsChart";
 

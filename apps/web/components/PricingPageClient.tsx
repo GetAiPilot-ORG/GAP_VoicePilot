@@ -36,7 +36,7 @@ import {
   Zap,
   Check,
   Minus,
-} from "lucide-react";
+} from "@/components/ui/icons";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 

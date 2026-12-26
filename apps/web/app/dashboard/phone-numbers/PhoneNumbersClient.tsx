@@ -23,7 +23,7 @@ import {
   Fingerprint,
   Download,
   ShieldAlert
-} from "lucide-react";
+} from "@/components/ui/icons";
 
 export interface PhoneNumberRecord {
   id: string;

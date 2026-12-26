@@ -1,6 +1,6 @@
 import { handleDigiLockerCallback } from "@/app/actions/setu-kyc";
 import { redirect } from "next/navigation";
-import { CheckCircle2, AlertCircle, Phone, Shield } from "lucide-react";
+import { CheckCircle2, AlertCircle, Phone, Shield } from "@/components/ui/icons";
 
 export const dynamic = "force-dynamic";
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
-import { Plus, Bot, Mic, Activity, ArrowUpRight, Zap } from "lucide-react";
+import { Plus, Bot, Mic, Activity, ArrowUpRight, Zap } from "@/components/ui/icons";
 import AssistantActionMenu from "./AssistantActionMenu";
 import SyncAssistantsButton from "./SyncAssistantsButton";
 

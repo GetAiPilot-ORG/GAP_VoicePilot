@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
+
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
+
 import {
-  LucideIcon,
+  AppIcon,
   LayoutDashboard,
+  PanelLeftOpen,
   Bot,
   GitBranch,
   Share2,
@@ -29,7 +30,7 @@ import {
   MessageSquare,
   Settings,
   HelpCircle,
-} from "lucide-react";
+} from "@/components/ui/icons";
 
 import SidebarNavItem from "@/components/sidebar/SidebarNavItem";
 import SidebarHeader from "@/components/sidebar/SidebarHeader";
@@ -37,7 +38,7 @@ import SidebarUserProfileTile, { UserProfileData } from "@/components/sidebar/Si
 import SidebarEngineCard from "@/components/sidebar/SidebarEngineCard";
 import { ALL_SIDEBAR_MODULES, SidebarPermissionsConfig } from "@/lib/sidebarPermissions";
 
-const ICON_MAP: Record<string, LucideIcon> = {
+const ICON_MAP: Record<string, AppIcon> = {
   LayoutDashboard,
   Bot,
   Share2,
@@ -59,17 +60,6 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Lock,
 };
 
-const sidebarVariants = {
-  open: { width: "15.5rem" },
-  closed: { width: "4rem" },
-};
-
-const transitionProps = {
-  type: "tween",
-  ease: "easeInOut",
-  duration: 0.2,
-} as const;
-
 export interface SessionNavBarProps {
   mobileOpen?: boolean;
   setMobileOpen?: (open: boolean) => void;
@@ -83,13 +73,34 @@ export function SessionNavBar({
   isPinned = true,
   setIsPinned,
 }: SessionNavBarProps) {
-  const [isHovered, setIsHovered] = useState(false);
-  const isCollapsed = !isPinned && !isHovered;
+  const isCollapsed = !isPinned;
+  const drawerRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    drawerRef.current?.querySelector<HTMLElement>("button, a")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || (event.target instanceof Element && event.target.closest('[role="menu"]'))) return;
+      if (event.key === "Escape") setMobileOpen?.(false);
+      if (event.key !== "Tab") return;
+      const controls = drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button, [tabindex="0"]');
+      if (!controls?.length) return;
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", onKeyDown); previousFocus?.focus(); };
+  }, [mobileOpen, setMobileOpen]);
+
   const [userProfile, setUserProfile] = useState<UserProfileData>({
-    email: "Loading...",
-    name: "User",
+    email: "",
+    name: "Account",
     initials: "GV",
     isAdmin: false,
   });
@@ -126,7 +137,7 @@ export function SessionNavBar({
 
           // Fetch billing subscription & balance info
           let planName: string | undefined;
-          let balanceMinutes = 0;
+          let balanceMinutes: number | undefined;
           try {
             // 1. Direct fast lookup from profiles table
             const { data: prof } = await supabase
@@ -191,7 +202,7 @@ export function SessionNavBar({
   const navItems: Array<{
     name: string;
     href: string;
-    icon: LucideIcon;
+    icon: AppIcon;
     badge?: string;
     badgeVariant?: "live" | "new" | "default";
   }> = ALL_SIDEBAR_MODULES
@@ -244,7 +255,7 @@ export function SessionNavBar({
   const systemItems: Array<{
     name: string;
     href: string;
-    icon: LucideIcon;
+    icon: AppIcon;
     badge?: string;
     badgeVariant?: "live" | "new" | "default";
   }> = ALL_SIDEBAR_MODULES
@@ -264,174 +275,58 @@ export function SessionNavBar({
       return true;
     });
 
+  const groups = [
+    { label: "Workspace", items: filteredNav.filter(item => ["/dashboard", "/dashboard/assistants", "/dashboard/connectors", "/dashboard/workflows"].includes(item.href)) },
+    { label: "Engagement", items: filteredNav.filter(item => ["/dashboard/contacts", "/dashboard/campaigns", "/dashboard/whatsapp", "/dashboard/phone-numbers"].includes(item.href)) },
+    { label: "Insights", items: filteredNav.filter(item => ["/dashboard/calls", "/dashboard/analytics"].includes(item.href)) },
+    { label: "Manage", items: [...filteredNav.filter(item => ["/dashboard/billing", "/dashboard/profile"].includes(item.href)), ...systemItems] },
+    { label: "Administration", items: filteredNav.filter(item => item.href.startsWith("/dashboard/admin/")) },
+  ];
+
+  const groupedHrefs = new Set(groups.flatMap(group => group.items.map(item => item.href)));
+  const otherItems = filteredNav.filter(item => !groupedHrefs.has(item.href));
+  if (otherItems.length) groups.push({ label: "More", items: otherItems });
+
+  const navigation = (collapsed: boolean, mobile = false) => (
+    <nav aria-label="Main navigation" className="space-y-5 px-3 pb-4">
+      {groups.filter(group => group.items.length > 0).map(group => (
+        <div key={group.label}>
+          {!collapsed && <h2 className="mb-1.5 px-3 text-[11px] font-medium leading-5 text-neutral-500">{group.label}</h2>}
+          <div className="space-y-0.5">
+            {group.items.map(item => <SidebarNavItem key={item.href} {...item} isCollapsed={collapsed} isActive={pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`))} onClick={mobile ? () => setMobileOpen?.(false) : undefined} />)}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
+
+  const footer = (collapsed: boolean, mobile = false) => (
+    <div className="shrink-0 pt-3">
+      <SidebarEngineCard isCollapsed={collapsed} planName={userProfile.planName} balanceMinutes={userProfile.balanceMinutes} onClick={mobile ? () => setMobileOpen?.(false) : undefined} />
+      <SidebarUserProfileTile userProfile={userProfile} isCollapsed={collapsed} onMobileClose={mobile ? () => setMobileOpen?.(false) : undefined} />
+    </div>
+  );
+
   return (
     <>
-      {/* Mobile Drawer Overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
-            onClick={() => setMobileOpen?.(false)}
-          />
-
-          <div className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-neutral-200 bg-white shadow-xl animate-in slide-in-from-left duration-200">
-            <div className="flex h-[64px] items-center justify-between px-3 border-b border-neutral-100">
-              <SidebarHeader isCollapsed={false} onMobileClose={() => setMobileOpen?.(false)} />
-              <button
-                type="button"
-                onClick={() => setMobileOpen?.(false)}
-                className="rounded-xl p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-black"
-              >
-                <X className="h-5 w-5" />
-              </button>
+          <div className="absolute inset-0 bg-black/30" onClick={() => setMobileOpen?.(false)} aria-hidden="true" />
+          <div ref={drawerRef} role="dialog" aria-modal="true" aria-label="Navigation" className="relative flex h-dvh w-[280px] max-w-[90vw] flex-col bg-[#f7f7f5] shadow-xl">
+            <div className="flex shrink-0 items-center pr-3">
+              <div className="min-w-0 flex-1"><SidebarHeader onMobileClose={() => setMobileOpen?.(false)} /></div>
+              <button type="button" aria-label="Close navigation" onClick={() => setMobileOpen?.(false)} className="shrink-0 rounded-md p-2 text-neutral-600 hover:bg-neutral-200 focus-visible:ring-2 focus-visible:ring-neutral-700"><X className="h-5 w-5" /></button>
             </div>
-
-            <ScrollArea className="flex-1 px-3 py-4">
-              <div className="space-y-1">
-                <p className="px-3 text-[10px] font-sans font-bold uppercase tracking-wider text-neutral-400 mb-2">
-                  NAVIGATION
-                </p>
-                {filteredNav.map((item) => {
-                  const isActive =
-                    pathname === item.href ||
-                    (item.href !== "/dashboard" && pathname?.startsWith(item.href));
-                  return (
-                    <SidebarNavItem
-                      key={item.name}
-                      name={item.name}
-                      href={item.href}
-                      icon={item.icon}
-                      isActive={isActive}
-                      badge={item.badge}
-                      badgeVariant={item.badgeVariant}
-                      onClick={() => setMobileOpen?.(false)}
-                    />
-                  );
-                })}
-
-                {systemItems.length > 0 && (
-                  <>
-                    <Separator className="my-3 bg-neutral-100" />
-                    <p className="px-3 text-[10px] font-sans font-bold uppercase tracking-wider text-neutral-400 mb-2">
-                      SYSTEM
-                    </p>
-                    {systemItems.map((item) => {
-                      const isActive = pathname === item.href;
-                      return (
-                        <SidebarNavItem
-                          key={item.name}
-                          name={item.name}
-                          href={item.href}
-                          icon={item.icon}
-                          isActive={isActive}
-                          badge={item.badge}
-                          badgeVariant={item.badgeVariant}
-                          onClick={() => setMobileOpen?.(false)}
-                        />
-                      );
-                    })}
-                  </>
-                )}
-              </div>
-            </ScrollArea>
-
-            {/* Bottom Anchored Card + User Profile Tile */}
-            <div className="mt-auto flex flex-col w-full">
-              <SidebarEngineCard
-                isCollapsed={false}
-                planName={userProfile.planName}
-                balanceMinutes={userProfile.balanceMinutes}
-              />
-              <SidebarUserProfileTile userProfile={userProfile} onMobileClose={() => setMobileOpen?.(false)} />
-            </div>
+            <ScrollArea className="min-h-0 flex-1">{navigation(false, true)}</ScrollArea>
+            {footer(false, true)}
           </div>
         </div>
       )}
-
-      {/* Desktop Animated Collapsible Light Sidebar */}
-      <motion.aside
-        className="fixed left-0 top-0 z-40 hidden h-full shrink-0 border-r border-neutral-200/90 bg-white text-neutral-900 shadow-xs md:block"
-        initial={isCollapsed ? "closed" : "open"}
-        animate={isCollapsed ? "closed" : "open"}
-        variants={sidebarVariants}
-        transition={transitionProps}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-      >
-        <div className="flex h-full w-full flex-col justify-between overflow-hidden">
-          {/* Top Brand Header */}
-          <SidebarHeader
-            isCollapsed={isCollapsed}
-            isPinned={isPinned}
-            setIsPinned={setIsPinned}
-          />
-
-          {/* Navigation Links List */}
-          <ScrollArea className="flex-1 px-2.5 py-3">
-            <div className="space-y-1">
-              {!isCollapsed && (
-                <p className="px-3 text-[10px] font-sans font-bold uppercase tracking-wider text-neutral-400 mb-2 transition-opacity">
-                  NAVIGATION
-                </p>
-              )}
-
-              {filteredNav.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  (item.href !== "/dashboard" && pathname?.startsWith(item.href));
-                return (
-                  <SidebarNavItem
-                    key={item.name}
-                    name={item.name}
-                    href={item.href}
-                    icon={item.icon}
-                    isActive={isActive}
-                    isCollapsed={isCollapsed}
-                    badge={item.badge}
-                    badgeVariant={item.badgeVariant}
-                  />
-                );
-              })}
-
-              {systemItems.length > 0 && (
-                <>
-                  <Separator className="my-2.5 bg-neutral-100" />
-                  {!isCollapsed && (
-                    <p className="px-3 text-[10px] font-sans font-bold uppercase tracking-wider text-neutral-400 mb-2 transition-opacity">
-                      SYSTEM
-                    </p>
-                  )}
-                  {systemItems.map((item) => {
-                    const isActive = pathname === item.href;
-                    return (
-                      <SidebarNavItem
-                        key={item.name}
-                        name={item.name}
-                        href={item.href}
-                        icon={item.icon}
-                        isActive={isActive}
-                        isCollapsed={isCollapsed}
-                        badge={item.badge}
-                        badgeVariant={item.badgeVariant}
-                      />
-                    );
-                  })}
-                </>
-              )}
-            </div>
-          </ScrollArea>
-
-          {/* Bottom Anchored Engine Card + User Profile Tile */}
-          <div className="mt-auto flex flex-col w-full shrink-0">
-            <SidebarEngineCard
-              isCollapsed={isCollapsed}
-              planName={userProfile.planName}
-              balanceMinutes={userProfile.balanceMinutes}
-            />
-            <SidebarUserProfileTile userProfile={userProfile} isCollapsed={isCollapsed} />
-          </div>
-        </div>
-      </motion.aside>
+      <aside aria-label="Sidebar" className={cn("fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-neutral-200 bg-[#f7f7f5] text-neutral-900 transition-[width] duration-200 motion-reduce:transition-none md:flex", isCollapsed ? "w-16" : "w-[260px]")}>
+        {isCollapsed ? <button type="button" aria-label="Expand sidebar" onClick={() => setIsPinned?.(true)} className="mx-auto my-5 rounded-md p-2 text-neutral-600 hover:bg-neutral-200 focus-visible:ring-2 focus-visible:ring-neutral-700"><PanelLeftOpen className="h-5 w-5" /></button> : <SidebarHeader isPinned={isPinned} setIsPinned={setIsPinned} />}
+        <ScrollArea className="min-h-0 flex-1">{navigation(isCollapsed)}</ScrollArea>
+        {footer(isCollapsed)}
+      </aside>
     </>
   );
 }

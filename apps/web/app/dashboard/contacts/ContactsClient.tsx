@@ -16,7 +16,7 @@ import {
   FileSpreadsheet, 
   Megaphone,
   Phone
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { 
   ContactRecord, 
   createContactAction, 

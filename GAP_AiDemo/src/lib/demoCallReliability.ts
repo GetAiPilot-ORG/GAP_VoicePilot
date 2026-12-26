@@ -194,14 +194,14 @@ export async function orchestrateAtomicDemoCall(deps: OrchestrateDemoCallDeps) {
         success: false as const,
         demoEligible: true as const,
         phoneUsed: true as const,
-        error: "A free demo call has already been used for this phone number.",
+        error: "All 3 free demo calls have already been used for this phone number.",
       };
     }
 
     return {
       success: false as const,
       demoEligible: false as const,
-      error: "Your 1 free test call has already been used.",
+      error: "All 3 free test calls have already been used.",
     };
   }
 

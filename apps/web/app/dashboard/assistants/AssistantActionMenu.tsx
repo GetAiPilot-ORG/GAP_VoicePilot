@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { MoreVertical, Copy, Trash2, AlertTriangle, X, PhoneCall } from "lucide-react";
+import { MoreVertical, Copy, Trash2, AlertTriangle, X, PhoneCall } from "@/components/ui/icons";
 import { deleteAssistantAction, duplicateAssistantAction } from "@/app/actions/assistants";
 import AssistantTestModal from "@/components/AssistantTestModal";
 

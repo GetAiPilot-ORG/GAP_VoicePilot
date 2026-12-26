@@ -3,7 +3,7 @@
 import React, { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { Loader2, AlertCircle, RefreshCw, Sparkles, CheckCircle2 } from "lucide-react";
+import { Loader2, AlertCircle, RefreshCw, Sparkles, CheckCircle2 } from "@/components/ui/icons";
 import { createClient } from "@/utils/supabase/client";
 
 function VoiceSSOContent() {

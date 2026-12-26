@@ -10,7 +10,7 @@ import {
   MessageSquare,
   PhoneCall,
   Sparkles,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SolutionsFooter, SolutionsHeader } from "@/components/seo/SolutionsChrome";
 import { buildBreadcrumbSchema, getCanonicalSiteUrl } from "@/lib/seo";

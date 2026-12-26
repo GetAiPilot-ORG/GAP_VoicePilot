@@ -1,5 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+const MAX_CALLS_PER_NUMBER = 3;
+const DEMO_MAX_DURATION_SECONDS = 60;
+
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -661,7 +664,7 @@ async function handleEligibility(body: Record<string, any>): Promise<Response> {
     }
 
     const adminClient = getAdminClient();
-    const { data: existingCall, error: dbErr } = await adminClient
+    const { data: existingCalls, error: dbErr } = await adminClient
       .from("voice_demo_calls")
       .select("id, status, call_id, created_at")
       .eq("phone_number", normalized.e164)
@@ -672,9 +675,7 @@ async function handleEligibility(body: Record<string, any>): Promise<Response> {
         "completed",
         "needs_reconciliation",
       ])
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .order("created_at", { ascending: false });
 
     if (dbErr) {
       console.warn("[ai-demo/eligibility] Query failed:", dbErr.message);
@@ -685,14 +686,40 @@ async function handleEligibility(body: Record<string, any>): Promise<Response> {
       });
     }
 
-    if (existingCall) {
+    const calls = existingCalls || [];
+    const reconciliationCall = calls.find(
+      (c) => c.status === "needs_reconciliation"
+    );
+    if (reconciliationCall) {
       return jsonRes({
         isEligible: false,
-        reason: classifyExistingDemoCallReason(existingCall),
+        reason: "reconciliation_pending",
       });
     }
 
-    return jsonRes({ isEligible: true });
+    const latestCall = calls[0];
+    if (
+      latestCall &&
+      classifyExistingDemoCallReason(latestCall) === "call_active"
+    ) {
+      return jsonRes({
+        isEligible: false,
+        reason: "call_active",
+      });
+    }
+
+    if (calls.length >= MAX_CALLS_PER_NUMBER) {
+      return jsonRes({
+        isEligible: false,
+        reason: "already_used",
+      });
+    }
+
+    return jsonRes({
+      isEligible: true,
+      remainingCalls: MAX_CALLS_PER_NUMBER - calls.length,
+      maxCalls: MAX_CALLS_PER_NUMBER,
+    });
   } catch (err: any) {
     console.error("[ai-demo/eligibility] error:", err?.message || "Unknown");
     return jsonRes({
@@ -756,7 +783,8 @@ async function handleCall(params: Record<string, any>): Promise<Response> {
         p_assistant_id: demoAssistantId,
         p_max_concurrent: maxConcurrent,
         p_active_window_seconds: 90,
-        p_max_duration_seconds: 60,
+        p_max_duration_seconds: DEMO_MAX_DURATION_SECONDS,
+        p_max_calls_per_phone: MAX_CALLS_PER_NUMBER,
       }
     );
 
@@ -815,14 +843,15 @@ async function handleCall(params: Record<string, any>): Promise<Response> {
           success: false,
           demoEligible: true,
           phoneUsed: true,
-          error: "A free demo call has already been used for this phone number.",
+          error:
+            "All 3 free demo calls have already been used for this phone number.",
         });
       }
 
       return jsonRes({
         success: false,
         demoEligible: false,
-        error: "Your 1 free test call has already been used.",
+        error: "All 3 free test calls have already been used.",
       });
     }
 

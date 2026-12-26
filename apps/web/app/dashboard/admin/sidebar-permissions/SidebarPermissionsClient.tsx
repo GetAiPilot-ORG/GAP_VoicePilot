@@ -27,7 +27,7 @@ import {
   Settings,
   ShieldCheck,
   HelpCircle,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

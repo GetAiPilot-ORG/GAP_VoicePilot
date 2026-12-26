@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BadgeCheck, KeyRound, Link2, ShieldCheck } from "lucide-react";
+import { BadgeCheck, KeyRound, Link2, ShieldCheck } from "@/components/ui/icons";
 import { verifyRouteAccess } from "@/app/actions/adminSidebarPermissions";
 
 const settingsSections = [

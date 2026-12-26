@@ -17,7 +17,7 @@ import {
   CheckCircle2, 
   ShieldCheck,
   RefreshCw
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { login, signup, requestPasswordReset, updatePassword } from "@/app/actions/auth";
 
