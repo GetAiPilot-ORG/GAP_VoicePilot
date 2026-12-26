@@ -48,6 +48,13 @@ export interface BreadcrumbItem {
   path: string;
 }
 
+export const OFFICIAL_SAME_AS_URLS = [
+  "https://getaipilot.in/",
+  "https://www.linkedin.com/company/getaipilot/",
+  "https://www.youtube.com/@getaipilot",
+  "https://www.instagram.com/getaipilot/",
+] as const;
+
 export function buildOrganizationSchema(siteUrl = getCanonicalSiteUrl()) {
   return {
     "@context": "https://schema.org",
@@ -55,9 +62,16 @@ export function buildOrganizationSchema(siteUrl = getCanonicalSiteUrl()) {
     name: SITE_NAME,
     url: siteUrl,
     logo: `${siteUrl}/logo.png`,
+    email: "support@getaipilot.com",
     description:
       "Realtime AI voice agent and telephony platform built for Hindi, English, and Hinglish business phone calls.",
     areaServed: "IN",
+    parentOrganization: {
+      "@type": "Organization",
+      name: "GetAIPilot",
+      url: "https://getaipilot.in/",
+    },
+    sameAs: [...OFFICIAL_SAME_AS_URLS],
   };
 }
 

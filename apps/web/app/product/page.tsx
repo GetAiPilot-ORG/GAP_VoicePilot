@@ -1338,9 +1338,9 @@ export default function ProductPage() {
             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono text-xs font-semibold uppercase tracking-wider text-black/70 sm:text-xs">
               <span>© {new Date().getFullYear()} GAP VOICEPILOT</span>
               <span className="text-black/30">•</span>
-              <span className="hover:text-black cursor-pointer underline decoration-black/30 underline-offset-4">GAPVOICE.DEV</span>
+              <Link href="/" className="hover:text-black underline decoration-black/30 underline-offset-4">VOICE.GETAIPILOT.ONLINE</Link>
               <span className="text-black/30">•</span>
-              <span className="hover:text-black cursor-pointer underline decoration-black/30 underline-offset-4">HELLO@GAPVOICE.DEV</span>
+              <a href="mailto:support@getaipilot.com" className="hover:text-black underline decoration-black/30 underline-offset-4">SUPPORT@GETAIPILOT.COM</a>
               <span className="text-black/30">•</span>
               <span>BUILT IN INDIA</span>
               <span className="text-black/30">•</span>
